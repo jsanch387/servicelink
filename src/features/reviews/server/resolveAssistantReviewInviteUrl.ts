@@ -2,11 +2,21 @@ import crypto from 'crypto';
 import { getPublicReviewPath } from '@/constants/routes';
 import { getAppBaseUrl } from '@/features/email/services/resendClient';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { tryResolveGoogleReviewRequestUrl } from './resolveReviewRequestForBusiness';
 
 const INVITE_EXPIRY_DAYS = 90;
 
 export type ResolveAssistantReviewInviteUrlResult =
-  | { ok: true; url: string; inviteId: string }
+  | {
+      ok: true;
+      kind: 'google' | 'servicelink';
+      url: string;
+      /** Empty for Google destination (no invite row). */
+      inviteId: string;
+      /** Empty for Google destination. */
+      rawReviewToken: string;
+      reusedExisting: boolean;
+    }
   | {
       ok: false;
       reason: 'no_customer' | 'no_booking' | 'already_reviewed' | 'error';
@@ -35,9 +45,11 @@ function publicUrlForToken(rawToken: string): string {
 /**
  * Mint a working review URL for Assistant follow-ups.
  *
- * Always rotates (or creates) the pending invite token so we can return a
- * raw URL — hashes alone are not reversible. Invalidates any older pending
- * link for that customer, same as job-complete reuse.
+ * Prefer Google when the owner has destination=google and a live leave-a-review
+ * URL is available (no `review_invites` row). Otherwise rotate/create a pending
+ * ServiceLink invite token so we can return a raw URL — hashes alone are not
+ * reversible. Invalidates any older pending link for that customer, same as
+ * job-complete reuse.
  */
 export async function resolveAssistantReviewInviteUrl(
   admin: SupabaseClient,
@@ -56,6 +68,18 @@ export async function resolveAssistantReviewInviteUrl(
   }
   if (!bookingId) {
     return { ok: false, reason: 'no_booking' };
+  }
+
+  const googleUrl = await tryResolveGoogleReviewRequestUrl(businessId);
+  if (googleUrl) {
+    return {
+      ok: true,
+      kind: 'google',
+      url: googleUrl,
+      inviteId: '',
+      rawReviewToken: '',
+      reusedExisting: false,
+    };
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,8 +150,11 @@ export async function resolveAssistantReviewInviteUrl(
 
       return {
         ok: true,
+        kind: 'servicelink',
         inviteId: String(refreshed.id),
         url: publicUrlForToken(rawToken),
+        rawReviewToken: rawToken,
+        reusedExisting: true,
       };
     }
 
@@ -168,8 +195,11 @@ export async function resolveAssistantReviewInviteUrl(
 
       return {
         ok: true,
+        kind: 'servicelink',
         inviteId: String(refreshed.id),
         url: publicUrlForToken(rawToken),
+        rawReviewToken: rawToken,
+        reusedExisting: true,
       };
     }
 
@@ -201,8 +231,11 @@ export async function resolveAssistantReviewInviteUrl(
 
     return {
       ok: true,
+      kind: 'servicelink',
       inviteId: String(inserted.id),
       url: publicUrlForToken(rawToken),
+      rawReviewToken: rawToken,
+      reusedExisting: false,
     };
   } catch (error) {
     return {

@@ -6,6 +6,7 @@ import { pausedSmsChannelOutcome } from '@/features/sms/config/smsOutboundPaused
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BookingRow } from '@/features/availability/booking/dashboard/utils/mapBookingRowToDisplay';
 import { ensureReviewInviteRecordIfEligible } from './ensureReviewInviteRecordIfEligible';
+import { tryResolveGoogleReviewRequestUrl } from './resolveReviewRequestForBusiness';
 
 /** Which channel delivered (or attempted) the review invite. */
 export type ReviewInviteChannel = 'sms' | 'email' | 'none';
@@ -119,6 +120,23 @@ export async function createReviewInviteIfEligible(
     return { ok: true, skipped: true, reason: 'no_contact_method' };
   }
 
+  const businessName = await loadBusinessName(supabase, businessId);
+
+  // Live destination: Google URL when preferred + available (no invite mint).
+  const googleReviewUrl = await tryResolveGoogleReviewRequestUrl(businessId);
+  if (googleReviewUrl) {
+    return deliverReviewRequest({
+      supabase,
+      bookingId,
+      businessName,
+      booking,
+      recipient,
+      phone,
+      publicReviewUrl: googleReviewUrl,
+      inviteId: null,
+    });
+  }
+
   const record = await ensureReviewInviteRecordIfEligible(supabase, booking);
   if (!record.ok) {
     return { ok: false, error: record.error };
@@ -127,12 +145,49 @@ export async function createReviewInviteIfEligible(
     return { ok: true, skipped: true, reason: record.reason };
   }
 
-  const businessName = await loadBusinessName(supabase, businessId);
   const publicReviewUrl = `${getAppBaseUrl()}${getPublicReviewPath(
     record.rawReviewToken
   )}`;
 
-  const inviteId = record.inviteId;
+  return deliverReviewRequest({
+    supabase,
+    bookingId,
+    businessName,
+    booking,
+    recipient,
+    phone,
+    publicReviewUrl,
+    inviteId: record.inviteId,
+  });
+}
+
+async function deliverReviewRequest(input: {
+  supabase: SupabaseClient;
+  bookingId: string;
+  businessName: string;
+  booking: Pick<
+    BookingRow,
+    | 'customer_email'
+    | 'customer_phone'
+    | 'customer_name'
+    | 'service_name'
+    | 'scheduled_date'
+    | 'start_time'
+  >;
+  recipient: string;
+  phone: string;
+  publicReviewUrl: string;
+  inviteId: string | null;
+}): Promise<CreateReviewInviteResult> {
+  const {
+    supabase,
+    booking,
+    businessName,
+    recipient,
+    phone,
+    publicReviewUrl,
+  } = input;
+  const inviteId = input.inviteId ?? '';
   const now = new Date().toISOString();
 
   let sms: NotifyChannelOutcome = { ...NOT_ATTEMPTED };
@@ -199,10 +254,12 @@ export async function createReviewInviteIfEligible(
     });
 
     if (emailResult.sent) {
-      await markInvite(supabase, inviteId, {
-        email_sent_at: now,
-        last_notification_error: null,
-      });
+      if (inviteId) {
+        await markInvite(supabase, inviteId, {
+          email_sent_at: now,
+          last_notification_error: null,
+        });
+      }
       return {
         ok: true,
         skipped: false,
@@ -214,9 +271,11 @@ export async function createReviewInviteIfEligible(
       };
     }
 
-    await markInvite(supabase, inviteId, {
-      last_notification_error: emailResult.error,
-    });
+    if (inviteId) {
+      await markInvite(supabase, inviteId, {
+        last_notification_error: emailResult.error,
+      });
+    }
     email = {
       sent: false,
       messageId: null,

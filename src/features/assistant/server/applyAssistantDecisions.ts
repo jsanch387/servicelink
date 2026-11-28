@@ -4,6 +4,7 @@ import {
   injectReviewUrlIntoBody,
   resolveAssistantReviewInviteUrl,
 } from '@/features/reviews/server/resolveAssistantReviewInviteUrl';
+import { bodyAlreadyHasReviewUrl } from '@/features/reviews/utils/bodyAlreadyHasReviewUrl';
 
 import {
   assistantSendDedupeKey,
@@ -333,10 +334,7 @@ async function prepareAssistantMessageBody(
   }
 
   // Prepare already minted a link into the draft — keep the owner's edit.
-  if (
-    !body.includes('[review link]') &&
-    /\/review\/[A-Za-z0-9_-]+/.test(body)
-  ) {
+  if (!body.includes('[review link]') && bodyAlreadyHasReviewUrl(body)) {
     return { ok: true, body };
   }
 

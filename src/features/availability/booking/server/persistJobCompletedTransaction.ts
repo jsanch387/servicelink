@@ -4,7 +4,7 @@
  */
 
 import type { BookingRow } from '@/features/availability/booking/dashboard/utils/mapBookingRowToDisplay';
-import { ensureReviewInviteRecordIfEligible } from '@/features/reviews/server/ensureReviewInviteRecordIfEligible';
+import { resolveReviewRequestForBusiness } from '@/features/reviews/server/resolveReviewRequestForBusiness';
 import { applyMaintenanceVisitCompletedFromBooking } from '@/features/maintenance/server/applyMaintenanceVisitCompletedFromBooking';
 import { recordPromoCodeRedemptionForCompletedBooking } from '@/features/marketing/server/recordPromoCodeRedemptionForCompletedBooking';
 import type { Database } from '@/libs/supabase/client';
@@ -354,27 +354,35 @@ export async function persistJobCompletedTransaction(
     loadBookingPayments(admin, bookingId),
   ]);
 
-  const reviewInvite = await ensureReviewInviteRecordIfEligible(admin, booking);
-  if (!reviewInvite.ok) {
-    console.warn('[job_completed] review invite failed', {
+  const reviewRequest = await resolveReviewRequestForBusiness(admin, {
+    businessId,
+    customerId: booking.customer_id,
+    bookingId: booking.id,
+  });
+  if (!reviewRequest.ok) {
+    console.warn('[job_completed] review request failed', {
       bookingId,
-      error: reviewInvite.error,
+      error: reviewRequest.error,
     });
-  } else if (reviewInvite.skipped) {
-    console.info('[job_completed] review invite skipped', {
+  } else if (reviewRequest.skipped) {
+    console.info('[job_completed] review request skipped', {
       bookingId,
-      reason: reviewInvite.reason,
+      reason: reviewRequest.reason,
+      destination: reviewRequest.destination,
+    });
+  } else {
+    console.info('[job_completed] review request resolved', {
+      bookingId,
+      kind: reviewRequest.kind,
+      destination: reviewRequest.destination,
     });
   }
-  const includeReviewHint =
-    reviewInvite.ok &&
-    !reviewInvite.skipped &&
-    'rawReviewToken' in reviewInvite;
 
-  const reviewRawToken =
-    reviewInvite.ok && !reviewInvite.skipped && 'rawReviewToken' in reviewInvite
-      ? reviewInvite.rawReviewToken
-      : null;
+  const includeReviewHint =
+    reviewRequest.ok && !reviewRequest.skipped && Boolean(reviewRequest.url);
+
+  const reviewUrl =
+    reviewRequest.ok && !reviewRequest.skipped ? reviewRequest.url : null;
 
   const receiptTipCents =
     body.sessionPayment?.method === 'tap_to_pay' ? (input.tipCents ?? 0) : 0;
@@ -391,7 +399,7 @@ export async function persistJobCompletedTransaction(
     amountDue,
     sessionPaymentMethod: body.sessionPayment?.method,
     tipCents: receiptTipCents,
-    reviewRawToken,
+    reviewUrl,
     coveredByMembership:
       (payments?.payment_method_selected ?? '').trim() === 'membership',
   });

@@ -24,4 +24,12 @@ describe('injectReviewUrlIntoBody', () => {
       injectReviewUrlIntoBody('Thanks again.', 'https://app.example/review/abc')
     ).toBe('Thanks again. https://app.example/review/abc');
   });
+
+  it('leaves an existing Google writereview URL alone', () => {
+    const body =
+      'Thanks https://search.google.com/local/writereview?placeid=abc';
+    expect(
+      injectReviewUrlIntoBody(body, 'https://app.example/review/new')
+    ).toBe(body);
+  });
 });

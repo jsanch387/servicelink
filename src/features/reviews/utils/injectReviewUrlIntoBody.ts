@@ -1,3 +1,5 @@
+import { bodyAlreadyHasReviewUrl } from './bodyAlreadyHasReviewUrl';
+
 /** Put the real review URL into an Assistant draft body. */
 export function injectReviewUrlIntoBody(body: string, url: string): string {
   const trimmedUrl = url.trim();
@@ -8,7 +10,7 @@ export function injectReviewUrlIntoBody(body: string, url: string): string {
   }
 
   // Owner already pasted a review URL — leave their edit alone.
-  if (/\/review\/[A-Za-z0-9_-]+/.test(body)) {
+  if (body.includes(trimmedUrl) || bodyAlreadyHasReviewUrl(body)) {
     return body;
   }
 

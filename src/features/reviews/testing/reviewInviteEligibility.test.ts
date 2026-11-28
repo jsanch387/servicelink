@@ -5,11 +5,16 @@ import {
   type ReviewInviteEligibilityContext,
 } from '../server/reviewInviteEligibility';
 
-function emptyContext(): ReviewInviteEligibilityContext {
+function emptyContext(
+  overrides: Partial<ReviewInviteEligibilityContext> = {}
+): ReviewInviteEligibilityContext {
   return {
+    destination: 'servicelink',
+    googleConnected: false,
     reviewedCustomerIds: new Set(),
     pendingInviteCustomerIds: new Set(),
     bookingIdsWithInvite: new Set(),
+    ...overrides,
   };
 }
 
@@ -102,6 +107,40 @@ describe('willSendReviewInviteOnBookingComplete', () => {
       )
     ).toBe(false);
   });
+
+  it('google destination: true when connected even with ServiceLink review', () => {
+    expect(
+      willSendReviewInviteOnBookingComplete(
+        {
+          id: 'booking-1',
+          customer_id: 'cust-1',
+          customer_email: 'jane@example.com',
+        },
+        emptyContext({
+          destination: 'google',
+          googleConnected: true,
+          reviewedCustomerIds: new Set(['cust-1']),
+          bookingIdsWithInvite: new Set(['booking-1']),
+        })
+      )
+    ).toBe(true);
+  });
+
+  it('google destination: false when disconnected', () => {
+    expect(
+      willSendReviewInviteOnBookingComplete(
+        {
+          id: 'booking-1',
+          customer_id: 'cust-1',
+          customer_email: 'jane@example.com',
+        },
+        emptyContext({
+          destination: 'google',
+          googleConnected: false,
+        })
+      )
+    ).toBe(false);
+  });
 });
 
 describe('customerAlreadyReviewedForBooking', () => {
@@ -122,6 +161,19 @@ describe('customerAlreadyReviewedForBooking', () => {
       customerAlreadyReviewedForBooking(
         { customer_id: 'cust-1' },
         emptyContext()
+      )
+    ).toBe(false);
+  });
+
+  it('returns false for google destination even with a ServiceLink review', () => {
+    expect(
+      customerAlreadyReviewedForBooking(
+        { customer_id: 'cust-1' },
+        emptyContext({
+          destination: 'google',
+          googleConnected: true,
+          reviewedCustomerIds: new Set(['cust-1']),
+        })
       )
     ).toBe(false);
   });
