@@ -27,6 +27,8 @@ export type LoadOwnerPaymentsRevenueResult =
       totalLabel: string;
       taxCollectedCents: number;
       taxCollectedLabel: string;
+      tipCollectedCents: number;
+      tipCollectedLabel: string;
       previousTotalCents: number;
       changePercent: number | null;
       jobsPaid: number;
@@ -120,6 +122,8 @@ export async function loadOwnerPaymentsRevenue(
     totalLabel: formatPaymentDollars(summary.collectedCents),
     taxCollectedCents: summary.taxCollectedCents,
     taxCollectedLabel: formatPaymentCents(summary.taxCollectedCents),
+    tipCollectedCents: summary.tipCollectedCents,
+    tipCollectedLabel: formatPaymentCents(summary.tipCollectedCents),
     previousTotalCents: summary.previousTotalCents,
     changePercent: summary.changePercent,
     jobsPaid: summary.jobsPaid,

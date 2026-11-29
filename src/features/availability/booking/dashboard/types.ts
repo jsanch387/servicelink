@@ -37,6 +37,18 @@ export interface AvailabilityBookingJobDisplay {
   vehicleLabel: string | null;
 }
 
+export interface BookingCloseoutLineDisplay {
+  kind: 'fee' | 'discount';
+  label: string;
+  amountCents: number;
+}
+
+/** Fees, discounts, and tip recorded when the visit was completed. */
+export interface BookingCloseoutDisplay {
+  lines: BookingCloseoutLineDisplay[];
+  tipCents: number;
+}
+
 export interface BookingPaymentSummaryDisplay {
   paymentStatus: string;
   /** `pay_now` | `pay_in_person` | `none` | `membership` (plan-covered visit). */
@@ -45,6 +57,11 @@ export interface BookingPaymentSummaryDisplay {
   totalAmountCents: number;
   paidOnlineAmountCents: number;
   remainingAmountCents: number;
+  /**
+   * Door payment, tip included. Zero or omitted means nothing was collected
+   * at the visit.
+   */
+  collectedAtVisitCents?: number;
   /** Frozen tax on this job. Zero or omitted means the price had no tax. */
   taxCents?: number;
   taxRateBps?: number;
@@ -93,6 +110,8 @@ export interface AvailabilityBookingDisplay {
   willSendReviewInviteOnComplete?: boolean;
   /** Present when booking has payment summary data. */
   payment?: BookingPaymentSummaryDisplay | null;
+  /** Fees, discounts, and tip from close-out. Absent when none were added. */
+  closeout?: BookingCloseoutDisplay | null;
   /** Shop worker on this job. Null / omitted = unassigned. */
   assignedUserId?: string | null;
 }

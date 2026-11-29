@@ -58,8 +58,10 @@ export interface PersistJobCompletedInput {
   body: JobCompletedRequestBody;
   amountDue: BookingAmountDueResult;
   /**
-   * Customer tip included in the captured Tap to Pay amount.
-   * The amount-due result stays the job balance and does not include this.
+   * Customer tip included in the captured session payment.
+   * Tap to Pay uses the verified PaymentIntent tip. Cash, payment app, and
+   * other use the request tip. The amount-due result stays the job balance.
+   * Callers set this value; a retry must not add it on top of a stored tip.
    */
   tipCents?: number;
   requestId: string;
@@ -138,6 +140,7 @@ async function replaceSessionFeeLines(
 
   if (!sessionFees?.length) return;
 
+  // The tip is not a fee. Only lines the phone sent in sessionFees are stored.
   const rows = sessionFees.map((fee, index) => ({
     booking_id: bookingId,
     business_id: businessId,
@@ -193,13 +196,13 @@ async function upsertBookingPaymentsForCompletion(
     patch.session_payment_method = args.sessionPayment.method;
     patch.session_payment_amount_cents = args.sessionPayment.amountCents;
     patch.session_payment_recorded_at = now;
+    patch.tip_cents = args.tipCents;
     if (args.sessionPayment.stripePaymentIntentId) {
       patch.session_payment_stripe_payment_intent_id =
         args.sessionPayment.stripePaymentIntentId;
     }
     if (args.sessionPayment.method === 'tap_to_pay') {
       patch.provider = 'stripe';
-      patch.tip_cents = args.tipCents;
     }
   }
 
@@ -376,8 +379,7 @@ export async function persistJobCompletedTransaction(
       ? reviewInvite.rawReviewToken
       : null;
 
-  const receiptTipCents =
-    body.sessionPayment?.method === 'tap_to_pay' ? (input.tipCents ?? 0) : 0;
+  const receiptTipCents = input.tipCents ?? 0;
 
   const snapshot = buildInvoiceSnapshot({
     business: {
@@ -413,10 +415,7 @@ export async function persistJobCompletedTransaction(
       amountDue,
       sessionPayment: body.sessionPayment,
       existing: payments,
-      tipCents:
-        body.sessionPayment?.method === 'tap_to_pay'
-          ? (input.tipCents ?? 0)
-          : 0,
+      tipCents: receiptTipCents,
     });
     if (
       body.sessionPayment?.method === 'tap_to_pay' &&

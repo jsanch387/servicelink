@@ -7,6 +7,7 @@ import {
 import type { Database } from '@/libs/supabase/client';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { BookingCloseoutDisplay } from '../dashboard/types';
 import { attachPaymentSummaryToDisplay } from '../dashboard/utils/attachPaymentSummaryToDisplay';
 import {
   mapBookingRowToDisplay,
@@ -32,8 +33,13 @@ export async function hydrateBookingRowsForDisplay(
       total_amount_cents: number | null;
       paid_online_amount_cents: number | null;
       remaining_amount_cents: number | null;
+      tip_cents?: number | null;
+      session_payment_amount_cents?: number | null;
+      session_fees_total_cents?: number | null;
+      session_discounts_total_cents?: number | null;
     }
   >();
+  const closeoutByBookingId = new Map<string, BookingCloseoutDisplay>();
 
   const paidInvoiceBookingIds =
     bookingIds.length > 0
@@ -51,8 +57,13 @@ export async function hydrateBookingRowsForDisplay(
     const { data: paymentRows } = await (createSupabaseAdminClient() as any)
       .from('booking_payments')
       .select(
-        'booking_id, payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps'
+        'booking_id, payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents'
       )
+      .in('booking_id', bookingIds);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: feeRows } = await (createSupabaseAdminClient() as any)
+      .from('booking_session_fee_lines')
+      .select('booking_id, kind, label, amount_cents, sort_order')
       .in('booking_id', bookingIds);
 
     const normalized = (paymentRows ?? []) as Array<{
@@ -65,11 +76,62 @@ export async function hydrateBookingRowsForDisplay(
       remaining_amount_cents: number | null;
       tax_cents?: number | null;
       tax_rate_bps?: number | null;
+      tip_cents?: number | null;
+      session_payment_amount_cents?: number | null;
+      session_fees_total_cents?: number | null;
+      session_discounts_total_cents?: number | null;
     }>;
 
     for (const payment of normalized) {
       if (!payment.booking_id) continue;
       paymentByBookingId.set(payment.booking_id, payment);
+    }
+
+    const linesByBookingId = new Map<string, BookingCloseoutDisplay['lines']>();
+    const feeList = (feeRows ?? []) as Array<{
+      booking_id?: string;
+      kind?: string | null;
+      label?: string | null;
+      amount_cents?: number | null;
+      sort_order?: number | null;
+    }>;
+    const orderedFees = [...feeList].sort(
+      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    );
+    for (const fee of orderedFees) {
+      const bookingId = fee.booking_id;
+      const label = fee.label?.trim() ?? '';
+      const amountCents = fee.amount_cents;
+      if (!bookingId || !label) continue;
+      if (
+        typeof amountCents !== 'number' ||
+        !Number.isInteger(amountCents) ||
+        amountCents <= 0
+      ) {
+        continue;
+      }
+      const line = {
+        kind:
+          fee.kind === 'discount' ? ('discount' as const) : ('fee' as const),
+        label,
+        amountCents,
+      };
+      const current = linesByBookingId.get(bookingId) ?? [];
+      current.push(line);
+      linesByBookingId.set(bookingId, current);
+    }
+
+    for (const bookingId of bookingIds) {
+      const tipCents = paymentByBookingId.get(bookingId)?.tip_cents;
+      const lines = linesByBookingId.get(bookingId) ?? [];
+      const tip =
+        typeof tipCents === 'number' &&
+        Number.isInteger(tipCents) &&
+        tipCents > 0
+          ? tipCents
+          : 0;
+      if (lines.length === 0 && tip === 0) continue;
+      closeoutByBookingId.set(bookingId, { lines, tipCents: tip });
     }
   }
 
@@ -90,6 +152,7 @@ export async function hydrateBookingRowsForDisplay(
         ...display,
         customerAlreadyReviewed,
         willSendReviewInviteOnComplete,
+        closeout: closeoutByBookingId.get(row.id) ?? null,
       },
       row,
       payment
@@ -105,6 +168,7 @@ export async function hydrateBookingRowsForDisplay(
         totalAmountCents: withPayment.payment?.totalAmountCents ?? 0,
         paidOnlineAmountCents: withPayment.payment?.paidOnlineAmountCents ?? 0,
         remainingAmountCents: 0,
+        collectedAtVisitCents: withPayment.payment?.collectedAtVisitCents ?? 0,
         taxCents: withPayment.payment?.taxCents ?? 0,
         taxRateBps: withPayment.payment?.taxRateBps ?? 0,
       },

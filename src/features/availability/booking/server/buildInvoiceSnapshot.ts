@@ -91,7 +91,7 @@ export interface BookingInvoiceSnapshot {
      * Includes sales tax when it was collected.
      */
     totalCents: number;
-    /** Customer tip on a Tap to Pay charge. Omitted when there is no tip. */
+    /** Customer tip collected at the visit. Omitted when there is no tip. */
     tipCents?: number;
     /** Frozen sales tax included in `totalCents`. Omitted on older snapshots. */
     taxCents?: number;
@@ -126,8 +126,8 @@ interface BuildInvoiceSnapshotInput {
   amountDue: BookingAmountDueResult;
   sessionPaymentMethod?: string;
   /**
-   * Customer tip already stored for this Tap to Pay charge.
-   * Cash, payment app, and other do not pass one.
+   * Customer tip included in the door payment. Not part of the job total,
+   * not a fee line, and not taxed. Omitted or 0 when there is no tip.
    */
   tipCents?: number;
   reviewRawToken?: string | null;

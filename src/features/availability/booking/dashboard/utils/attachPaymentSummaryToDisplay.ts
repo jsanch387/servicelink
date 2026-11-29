@@ -3,6 +3,7 @@
  * Shared by list + single-booking PATCH responses so payment doesn't disappear.
  */
 
+import type { JobCompletedSessionFeeInput } from '../../server/jobCompletedTypes';
 import type { AvailabilityBookingDisplay } from '../types';
 import type { BookingRow } from './mapBookingRowToDisplay';
 import { computeBookingAmountDue } from '../../server/computeBookingAmountDue';
@@ -16,6 +17,16 @@ export interface BookingPaymentRowInput {
   remaining_amount_cents: number | null;
   tax_cents?: number | null;
   tax_rate_bps?: number | null;
+  /** Door amount, tip included. */
+  session_payment_amount_cents?: number | null;
+  tip_cents?: number | null;
+  session_fees_total_cents?: number | null;
+  session_discounts_total_cents?: number | null;
+}
+
+function wholeCents(value: number | null | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.round(value));
 }
 
 export function attachPaymentSummaryToDisplay(
@@ -25,13 +36,37 @@ export function attachPaymentSummaryToDisplay(
 ): AvailabilityBookingDisplay {
   if (!payment) return display;
 
+  const tipCents = wholeCents(payment.tip_cents);
+  const collectedAtVisitCents = wholeCents(
+    payment.session_payment_amount_cents
+  );
+  const visitPortionCents = Math.max(0, collectedAtVisitCents - tipCents);
+  const sessionFees: JobCompletedSessionFeeInput[] = [];
+  const feeCents = wholeCents(payment.session_fees_total_cents);
+  const sessionDiscountCents = wholeCents(
+    payment.session_discounts_total_cents
+  );
+  if (feeCents > 0) {
+    sessionFees.push({ kind: 'fee', label: 'Fee', amountCents: feeCents });
+  }
+  if (sessionDiscountCents > 0) {
+    sessionFees.push({
+      kind: 'discount',
+      label: 'Discount',
+      amountCents: sessionDiscountCents,
+    });
+  }
+
   const amountDue = computeBookingAmountDue({
     servicePriceCents: row.service_price_cents,
     addonDetails: row.addon_details,
     jobDetails: row.job_details,
-    sessionFees: [],
+    sessionFees,
     paidOnlineAmountCents: payment.paid_online_amount_cents,
-    sessionPayment: undefined,
+    sessionPayment:
+      visitPortionCents > 0
+        ? { method: 'cash', amountCents: visitPortionCents }
+        : undefined,
     discount: {
       discountSource: row.discount_source,
       discountType: row.discount_type,
@@ -56,6 +91,7 @@ export function attachPaymentSummaryToDisplay(
       totalAmountCents: amountDue.adjustedTotalCents,
       paidOnlineAmountCents: amountDue.paidOnlineCents,
       remainingAmountCents: Math.max(0, amountDue.amountDueCents),
+      collectedAtVisitCents,
       taxCents: amountDue.taxCents,
       taxRateBps: amountDue.taxRateBps,
     },

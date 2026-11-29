@@ -34,6 +34,7 @@ import {
   useState,
 } from 'react';
 import { AvailabilityBookingDetailPanel } from './AvailabilityBookingDetailPanel';
+import type { CompleteAppointmentConfirmArgs } from './CompleteAppointmentModal';
 import { BookingsCalendar } from './calendar/BookingsCalendar';
 import { CalendarModeToggle } from './calendar/CalendarModeToggle';
 import type { CalendarMode } from './calendar/types';
@@ -175,17 +176,14 @@ export function AvailabilityBookingsView({
 
   const handleMarkCompleted = async (
     id: string,
-    args?: {
-      sessionPayment?: {
-        method: 'cash' | 'payment_app' | 'other';
-        amountCents: number;
-      };
-    }
+    args?: CompleteAppointmentConfirmArgs
   ) => {
     setUpdateError(null);
     setUpdatingId(id);
     const result = await completeBookingJob({
       id,
+      sessionFees: args?.sessionFees,
+      tipCents: args?.tipCents,
       sessionPayment: args?.sessionPayment,
     });
     setUpdatingId(null);
