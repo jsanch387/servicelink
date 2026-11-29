@@ -165,8 +165,10 @@ export function AvailabilityBookingDetailPanel({
   const paymentDetailVariant = payment
     ? (() => {
         const paid = payment.paidOnlineAmountCents;
+        const visit = payment.collectedAtVisitCents ?? 0;
         const rem = payment.remainingAmountCents;
         const method = payment.paymentMethodSelected?.trim().toLowerCase();
+        const payInPerson = method === 'pay_in_person' || method === 'none';
         // Membership / subscription visit — covered by plan.
         if (method === 'membership') {
           return 'membership' as const;
@@ -174,18 +176,25 @@ export function AvailabilityBookingDetailPanel({
         // Owner-created (`none`) and customer pay-in-person: collect offline.
         // $0 with none/pay_in_person is usually a free or legacy membership row.
         if (
-          (method === 'pay_in_person' || method === 'none') &&
+          payInPerson &&
           paid <= 0 &&
+          visit <= 0 &&
           payment.totalAmountCents <= 0 &&
           rem <= 0
         ) {
           return 'no_charge' as const;
         }
-        if ((method === 'pay_in_person' || method === 'none') && paid <= 0) {
-          return 'collect_offline' as const;
-        }
         if (paid > 0 && rem > 0) {
           return 'deposit' as const;
+        }
+        if (
+          rem <= 0 &&
+          (paid > 0 || visit > 0 || payment.totalAmountCents > 0)
+        ) {
+          return 'paid_full' as const;
+        }
+        if (payInPerson && rem > 0) {
+          return 'collect_offline' as const;
         }
         if (paid > 0 && rem <= 0) {
           return 'paid_full' as const;
@@ -511,7 +520,8 @@ export function AvailabilityBookingDetailPanel({
                         </div>
                         <span className="text-sm font-semibold text-emerald-300 tabular-nums">
                           {formatCurrencyAmount(
-                            payment.paidOnlineAmountCents,
+                            payment.paidOnlineAmountCents +
+                              (payment.collectedAtVisitCents ?? 0),
                             payment.currency
                           )}
                         </span>

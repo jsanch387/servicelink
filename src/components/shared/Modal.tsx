@@ -40,6 +40,11 @@ interface ModalProps {
   /** Shows an X in the header that calls `onClose`. Hidden while `preventClose`. */
   showCloseButton?: boolean;
   closeAriaLabel?: string;
+  /**
+   * On a phone, size the sheet to the visible viewport so the keyboard does
+   * not cover the fields. Desktop stays a centered dialog.
+   */
+  fitKeyboard?: boolean;
 }
 
 /**
@@ -66,11 +71,54 @@ export const Modal: React.FC<ModalProps> = ({
   panelMaxHeightClass,
   showCloseButton = true,
   closeAriaLabel = 'Close',
+  fitKeyboard = false,
 }) => {
   const isSheet = presentation === 'sheet';
   const isCenter = presentation === 'center';
   const [mounted, setMounted] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [keyboardFrame, setKeyboardFrame] = useState<{
+    top: number;
+    height: number;
+  } | null>(null);
   const titleId = useId();
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(
+      '(max-width: 639px), (hover: none) and (pointer: coarse)'
+    );
+    const sync = () => setNarrow(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || !fitKeyboard || !narrow) {
+      setKeyboardFrame(null);
+      return;
+    }
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    const sync = () => {
+      const next = { top: viewport.offsetTop, height: viewport.height };
+      setKeyboardFrame(current =>
+        current && current.top === next.top && current.height === next.height
+          ? current
+          : next
+      );
+    };
+
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
+  }, [isOpen, fitKeyboard, narrow]);
 
   useEffect(() => {
     setMounted(true);
@@ -162,15 +210,24 @@ export const Modal: React.FC<ModalProps> = ({
         ? 'max-h-[min(420px,85dvh)] sm:max-h-[min(480px,90dvh)]'
         : 'max-h-[95vh] sm:max-h-[90vh]');
 
+  const phoneKeyboard = fitKeyboard && narrow && keyboardFrame != null;
+  const keyboardOpen =
+    phoneKeyboard &&
+    keyboardFrame != null &&
+    keyboardFrame.height <= window.innerHeight - 80;
+
   const overlay = (
     <div
-      className={`fixed inset-0 z-[100] flex ${overlayAlignClass} bg-black/65 backdrop-blur-md overscroll-none`}
+      className={`fixed z-[100] flex ${keyboardOpen ? 'inset-x-0 items-end justify-center p-0' : `inset-0 ${overlayAlignClass}`} bg-black/65 backdrop-blur-md overscroll-none`}
       role="dialog"
       aria-modal="true"
       aria-label={bare && title ? title : undefined}
       aria-labelledby={!bare && title ? titleId : undefined}
       style={{
         animation: 'fadeIn 0.22s ease-out',
+        ...(keyboardOpen && keyboardFrame
+          ? { top: keyboardFrame.top, height: keyboardFrame.height }
+          : {}),
       }}
       onClick={handleOverlayClick}
       onWheel={e => e.stopPropagation()}
@@ -181,7 +238,11 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`relative flex ${widthClass} ${resolvedPanelMaxHeightClass} ${panelRoundedClass} mx-auto flex-col overflow-hidden border border-white/[0.08] bg-[#141414] shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/[0.04] ${panelClassName}`}
+        className={`relative flex ${
+          keyboardOpen
+            ? 'h-full max-h-full w-full max-w-full min-h-0'
+            : `${widthClass} ${resolvedPanelMaxHeightClass}`
+        } ${panelRoundedClass} mx-auto flex-col overflow-hidden border border-white/[0.08] bg-[#141414] shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/[0.04] ${panelClassName}`}
         style={{
           animation: isCenter
             ? 'fadeIn 0.22s ease-out'

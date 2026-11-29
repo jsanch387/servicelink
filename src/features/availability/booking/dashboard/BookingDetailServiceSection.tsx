@@ -4,6 +4,7 @@ import { formatSalesTaxRateLabel } from '@/features/payments/utils/salesTaxRate'
 import type {
   AvailabilityBookingDisplay,
   AvailabilityBookingJobDisplay,
+  BookingCloseoutLineDisplay,
 } from './types';
 import { bookingServiceNameParts } from './utils/bookingCardServiceTitle';
 
@@ -69,6 +70,8 @@ function PricingTotals({
   priceEstimatedTotal,
   taxCents = 0,
   taxRateBps = 0,
+  sessionLines = [],
+  tipCents = 0,
 }: {
   priceLineTotal: number;
   discount: AvailabilityBookingDisplay['discount'];
@@ -76,23 +79,67 @@ function PricingTotals({
   priceEstimatedTotal: number;
   taxCents?: number;
   taxRateBps?: number;
+  sessionLines?: BookingCloseoutLineDisplay[];
+  tipCents?: number;
 }) {
   const showTax = taxCents > 0;
-  const totalCents = priceEstimatedTotal + (showTax ? taxCents : 0);
+  const feeCents = sessionLines.reduce(
+    (sum, line) => (line.kind === 'discount' ? sum : sum + line.amountCents),
+    0
+  );
+  const sessionDiscountCents = sessionLines.reduce(
+    (sum, line) => (line.kind === 'discount' ? sum + line.amountCents : sum),
+    0
+  );
+  const totalCents = Math.max(
+    0,
+    priceEstimatedTotal +
+      (showTax ? taxCents : 0) +
+      feeCents -
+      sessionDiscountCents
+  );
   const taxRateLabel = formatSalesTaxRateLabel(taxRateBps);
   const taxLabel = taxRateLabel ? `Tax (${taxRateLabel})` : 'Tax';
+  const showAdjustment =
+    showBookingDiscount || showTax || sessionLines.length > 0;
 
   return (
     <div className="border-t border-white/[0.06] bg-white/[0.02] px-4 py-3">
       <div className="space-y-1.5 text-sm">
         {showBookingDiscount && discount ? (
           <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-amber-200/90">{discount.label}</span>
-            <span className="shrink-0 tabular-nums text-amber-200/90">
+            <span className="min-w-0 text-emerald-300">{discount.label}</span>
+            <span className="shrink-0 tabular-nums text-emerald-300">
               −{formatDollars(discount.discountCents)}
             </span>
           </div>
         ) : null}
+        {sessionLines.map((line, index) => {
+          const isDiscount = line.kind === 'discount';
+          const label = line.label.trim() || (isDiscount ? 'Discount' : 'Fee');
+          return (
+            <div
+              key={`${line.kind}-${label}-${index}`}
+              className="flex items-baseline justify-between gap-3"
+            >
+              <span
+                className={`min-w-0 [overflow-wrap:anywhere] ${
+                  isDiscount ? 'text-emerald-300' : 'text-gray-400'
+                }`}
+              >
+                {label}
+              </span>
+              <span
+                className={`shrink-0 tabular-nums ${
+                  isDiscount ? 'text-emerald-300' : 'text-gray-300'
+                }`}
+              >
+                {isDiscount ? '−' : '+'}
+                {formatDollars(line.amountCents)}
+              </span>
+            </div>
+          );
+        })}
         {showTax ? (
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-gray-400">{taxLabel}</span>
@@ -103,9 +150,7 @@ function PricingTotals({
         ) : null}
         <div
           className={`flex items-baseline justify-between gap-3 ${
-            showBookingDiscount || showTax
-              ? 'mt-2 border-t border-white/[0.06] pt-2'
-              : ''
+            showAdjustment ? 'mt-2 border-t border-white/[0.06] pt-2' : ''
           }`}
         >
           <span className="font-medium text-white">Total</span>
@@ -124,6 +169,14 @@ function PricingTotals({
             </span>
           )}
         </div>
+        {tipCents > 0 ? (
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-gray-400">Tip</span>
+            <span className="shrink-0 tabular-nums text-gray-300">
+              {formatDollars(tipCents)}
+            </span>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -151,6 +204,8 @@ export function BookingDetailServiceSection({
     taxCents > 0 && typeof booking.payment?.taxRateBps === 'number'
       ? booking.payment.taxRateBps
       : 0;
+  const sessionLines = booking.closeout?.lines ?? [];
+  const tipCents = booking.closeout?.tipCents ?? 0;
 
   if (jobs.length > 0) {
     const priceLineTotal = jobs.reduce(
@@ -188,6 +243,8 @@ export function BookingDetailServiceSection({
             priceEstimatedTotal={priceEstimatedTotal}
             taxCents={taxCents}
             taxRateBps={taxRateBps}
+            sessionLines={sessionLines}
+            tipCents={tipCents}
           />
         </div>
       </section>
@@ -208,7 +265,9 @@ export function BookingDetailServiceSection({
     : priceLineTotal;
   const showPriceBreakdown =
     booking.servicePriceCents != null ||
-    (booking.addonDetails?.length ?? 0) > 0;
+    (booking.addonDetails?.length ?? 0) > 0 ||
+    sessionLines.length > 0 ||
+    tipCents > 0;
 
   return (
     <section>
@@ -258,6 +317,8 @@ export function BookingDetailServiceSection({
               priceEstimatedTotal={priceEstimatedTotal}
               taxCents={taxCents}
               taxRateBps={taxRateBps}
+              sessionLines={sessionLines}
+              tipCents={tipCents}
             />
           </>
         ) : null}

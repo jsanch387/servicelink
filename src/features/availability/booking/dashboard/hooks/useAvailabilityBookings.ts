@@ -18,6 +18,13 @@ export type RescheduleBookingResult =
 
 export interface CompleteBookingJobArgs {
   id: string;
+  sessionFees?: {
+    kind: 'fee' | 'discount';
+    label: string;
+    amountCents: number;
+  }[];
+  /** Omitted when there is no tip. Included in sessionPayment.amountCents. */
+  tipCents?: number;
   sessionPayment?: {
     method: WebCompletePaymentMethod;
     amountCents: number;
@@ -317,19 +324,23 @@ export function useAvailabilityBookings() {
     async (
       args: CompleteBookingJobArgs
     ): Promise<{ success: boolean; error?: string }> => {
-      const { id, sessionPayment } = args;
+      const { id, sessionPayment, sessionFees, tipCents } = args;
       try {
         const body: {
           action: 'job_completed';
-          sessionFees: [];
+          sessionFees: NonNullable<CompleteBookingJobArgs['sessionFees']>;
+          tipCents?: number;
           sessionPayment?: {
             method: WebCompletePaymentMethod;
             amountCents: number;
           };
         } = {
           action: 'job_completed',
-          sessionFees: [],
+          sessionFees: sessionFees ?? [],
         };
+        if (tipCents != null && tipCents > 0) {
+          body.tipCents = tipCents;
+        }
         if (sessionPayment) {
           body.sessionPayment = {
             method: sessionPayment.method,
@@ -352,8 +363,41 @@ export function useAvailabilityBookings() {
             error: json.error ?? 'Failed to complete booking',
           };
         }
+        const closeoutLines = (sessionFees ?? []).flatMap(line => {
+          const label = line.label.trim();
+          if (!label || line.amountCents <= 0) return [];
+          return [
+            {
+              kind: line.kind,
+              label,
+              amountCents: line.amountCents,
+            },
+          ];
+        });
+        const closeoutTip = tipCents != null && tipCents > 0 ? tipCents : 0;
         setBookings(prev =>
-          prev.map(b => (b.id === id ? { ...b, status: 'completed' } : b))
+          prev.map(b =>
+            b.id === id
+              ? {
+                  ...b,
+                  status: 'completed',
+                  closeout:
+                    closeoutLines.length > 0 || closeoutTip > 0
+                      ? { lines: closeoutLines, tipCents: closeoutTip }
+                      : (b.closeout ?? null),
+                  payment: b.payment
+                    ? {
+                        ...b.payment,
+                        remainingAmountCents: 0,
+                        collectedAtVisitCents:
+                          sessionPayment != null
+                            ? sessionPayment.amountCents
+                            : (b.payment.collectedAtVisitCents ?? 0),
+                      }
+                    : b.payment,
+                }
+              : b
+          )
         );
         return { success: true };
       } catch {

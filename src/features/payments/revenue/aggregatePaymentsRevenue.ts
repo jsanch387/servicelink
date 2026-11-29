@@ -15,6 +15,7 @@ const WEEKDAY_AXIS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 export interface AggregatePaymentsRevenueResult {
   collectedCents: number;
   taxCollectedCents: number;
+  tipCollectedCents: number;
   previousTotalCents: number;
   changePercent: number | null;
   jobsPaid: number;
@@ -30,6 +31,7 @@ export function aggregatePaymentsRevenue(args: {
   const byDay = new Map<string, number>();
   let collectedCents = 0;
   let taxCollectedCents = 0;
+  let tipCollectedCents = 0;
   let previousTotalCents = 0;
   let jobsPaid = 0;
 
@@ -43,6 +45,7 @@ export function aggregatePaymentsRevenue(args: {
     if (inCurrent) {
       collectedCents += earnings.collectedCents;
       taxCollectedCents += earnings.taxCollectedCents;
+      tipCollectedCents += earnings.tipCollectedCents;
       jobsPaid += 1;
       byDay.set(day, (byDay.get(day) ?? 0) + earnings.collectedCents);
     }
@@ -58,6 +61,7 @@ export function aggregatePaymentsRevenue(args: {
   return {
     collectedCents,
     taxCollectedCents,
+    tipCollectedCents,
     previousTotalCents: args.range.comparePrevious ? previousTotalCents : 0,
     changePercent: args.range.comparePrevious
       ? revenueChangePercent(collectedCents, previousTotalCents)

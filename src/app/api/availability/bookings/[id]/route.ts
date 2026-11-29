@@ -43,7 +43,7 @@ async function loadPaymentRowForBooking(
   const { data } = await (supabase as any)
     .from('booking_payments')
     .select(
-      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps'
+      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents'
     )
     .eq('booking_id', bookingId)
     .maybeSingle();
@@ -57,6 +57,10 @@ async function loadPaymentRowForBooking(
     remaining_amount_cents: number | null;
     tax_cents?: number | null;
     tax_rate_bps?: number | null;
+    tip_cents?: number | null;
+    session_payment_amount_cents?: number | null;
+    session_fees_total_cents?: number | null;
+    session_discounts_total_cents?: number | null;
   } | null;
 }
 

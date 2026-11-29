@@ -5,6 +5,8 @@ export interface RevenueBookingPayment {
   total_amount_cents?: number | null;
   paid_online_amount_cents?: number | null;
   session_fees_total_cents?: number | null;
+  /** Taken off at the door. Not included in `total_amount_cents`. */
+  session_discounts_total_cents?: number | null;
   session_payment_amount_cents?: number | null;
   /** Included in the Tap to Pay capture. Not job earnings. */
   tip_cents?: number | null;
@@ -28,6 +30,8 @@ export interface BookingEarningsCents {
   potentialCents: number;
   /** Tax the customer paid on this job. Owed to the state, not earnings. */
   taxCollectedCents: number;
+  /** Customer tip. Collected, but not job earnings. */
+  tipCollectedCents: number;
   scheduledYmd: string;
 }
 
@@ -55,6 +59,7 @@ function asCents(value: unknown): number {
 /**
  * Same money rules as mobile Home + Revenue (`computeBookingEarningsCents`).
  * A completed job counts as fully collected even if remaining is still open.
+ * A discount taken at the door lowers that job total. Tax and tips stay out of it.
  */
 export function computeBookingEarningsCents(
   row: RevenueBookingRow
@@ -95,18 +100,27 @@ export function computeBookingEarningsCents(
   );
   const paid = asCents(payment?.paid_online_amount_cents) + sessionCollected;
   const taxCollectedCents = asCents(payment?.tax_cents);
+  const tipCollectedCents = asCents(payment?.tip_cents);
+  const sessionDiscountCents = asCents(payment?.session_discounts_total_cents);
   const chargedCents = Math.max(resolvedTotal, paid);
   const chargedIncludesTax =
     (hasPaymentTotal && !needsCorrection) ||
     (taxCollectedCents > 0 && paid > computedTotal);
-  const earningsCents = chargedIncludesTax
+  const earningsBeforeDoorDiscount = chargedIncludesTax
     ? Math.max(0, chargedCents - Math.min(taxCollectedCents, chargedCents))
     : chargedCents;
+  // Collected cash is already net of the door discount. Subtracting it again
+  // would shrink a taxed fee or sale job by that discount twice.
+  const collectedAlreadyNetOfDoorDiscount = paid > resolvedTotal;
+  const earningsCents = collectedAlreadyNetOfDoorDiscount
+    ? earningsBeforeDoorDiscount
+    : Math.max(0, earningsBeforeDoorDiscount - sessionDiscountCents);
 
   return {
     collectedCents: earningsCents,
     potentialCents: earningsCents,
     taxCollectedCents,
+    tipCollectedCents,
     scheduledYmd,
   };
 }

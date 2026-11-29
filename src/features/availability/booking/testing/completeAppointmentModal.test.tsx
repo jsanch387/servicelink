@@ -61,6 +61,8 @@ describe('CompleteAppointmentModal', () => {
 
     expect(screen.getByText('Total due')).toBeTruthy();
     expect(screen.getByText('$150.00')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^add$/i })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /^name$/i })).toBeNull();
     expect(screen.getByRole('tab', { name: /^cash$/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^payment app$/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^other$/i })).toBeTruthy();
@@ -77,6 +79,116 @@ describe('CompleteAppointmentModal', () => {
     expect(onConfirm).toHaveBeenCalledWith({
       sessionPayment: { method: 'cash', amountCents: 150_00 },
     });
+  });
+
+  it('subtracts a discount, adds a fee, and collects a tip on top', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    render(
+      <CompleteAppointmentModal
+        isOpen
+        booking={baseBooking()}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    await user.click(screen.getByRole('tab', { name: /^discount$/i }));
+    await user.type(
+      screen.getByRole('textbox', { name: /^name$/i }),
+      'Loyalty'
+    );
+    await user.type(screen.getByRole('textbox', { name: /^amount$/i }), '10');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+    expect(screen.getByText('$140.00')).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: /^fee$/i }));
+    await user.type(
+      screen.getByRole('textbox', { name: /^name$/i }),
+      'Pet hair'
+    );
+    await user.type(screen.getByRole('textbox', { name: /^amount$/i }), '20');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+    expect(screen.getByText('$160.00')).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: /^tip$/i }));
+    await user.type(screen.getByRole('textbox', { name: /^amount$/i }), '5');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+    expect(screen.getByText('$160.00')).toBeTruthy();
+    expect(screen.queryByText('$165.00')).toBeNull();
+    expect(screen.getByRole('button', { name: /remove tip/i })).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: /^cash$/i }));
+    await user.click(screen.getByRole('button', { name: /mark as complete/i }));
+
+    expect(onConfirm).toHaveBeenCalledWith({
+      sessionFees: [
+        { kind: 'discount', label: 'Loyalty', amountCents: 10_00 },
+        { kind: 'fee', label: 'Pet hair', amountCents: 20_00 },
+      ],
+      tipCents: 5_00,
+      sessionPayment: { method: 'cash', amountCents: 165_00 },
+    });
+  });
+
+  it('does not complete when the discount is larger than the balance', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    render(
+      <CompleteAppointmentModal
+        isOpen
+        booking={baseBooking()}
+        onClose={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    await user.click(screen.getByRole('tab', { name: /^discount$/i }));
+    await user.type(
+      screen.getByRole('textbox', { name: /^name$/i }),
+      'Too much'
+    );
+    await user.type(screen.getByRole('textbox', { name: /^amount$/i }), '200');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /discount can't be more than the balance/i
+    );
+    expect(
+      screen.queryByRole('button', { name: /remove too much/i })
+    ).toBeNull();
+    expect(screen.getByText('$150.00')).toBeTruthy();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('removes a fee and puts the total back', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <CompleteAppointmentModal
+        isOpen
+        booking={baseBooking()}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('tab', { name: /^fee$/i }));
+    await user.type(
+      screen.getByRole('textbox', { name: /^name$/i }),
+      'Pet hair'
+    );
+    await user.type(screen.getByRole('textbox', { name: /^amount$/i }), '20');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+    expect(screen.getByText('$170.00')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /remove pet hair/i }));
+    expect(screen.getByText('$150.00')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /remove pet hair/i })
+    ).toBeNull();
   });
 
   it('skips method tabs when already paid and completes without sessionPayment', async () => {

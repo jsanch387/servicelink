@@ -168,6 +168,24 @@ describe('AvailabilityBookingDetailPanel payment section', () => {
     expect(within(card).getByText('$80.00')).toBeTruthy();
   });
 
+  it('shows Paid with the door amount once nothing remains', () => {
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'paid_full',
+      paymentMethodSelected: 'pay_in_person',
+      currency: 'usd',
+      totalAmountCents: 150_00,
+      paidOnlineAmountCents: 0,
+      remainingAmountCents: 0,
+      collectedAtVisitCents: 140_00,
+    };
+    renderPanel(baseBooking(payment));
+
+    const card = getPaymentCard();
+    expect(within(card).getByText('Paid')).toBeTruthy();
+    expect(within(card).getByText('$140.00')).toBeTruthy();
+    expect(within(card).queryByText('Collect in person')).toBeNull();
+  });
+
   it('does not render a payment block when booking has no payment summary', () => {
     renderPanel(baseBooking(undefined));
     expect(screen.queryByRole('heading', { name: /^payment$/i })).toBeNull();

@@ -13,6 +13,8 @@ export interface PaymentsRevenueData {
   totalLabel: string;
   taxCollectedCents: number;
   taxCollectedLabel: string;
+  tipCollectedCents: number;
+  tipCollectedLabel: string;
   previousTotalCents: number;
   changePercent: number | null;
   jobsPaid: number;
@@ -76,6 +78,8 @@ export function usePaymentsRevenue(args: {
           totalLabel: body.totalLabel ?? '$0',
           taxCollectedCents: body.taxCollectedCents ?? 0,
           taxCollectedLabel: body.taxCollectedLabel ?? '$0.00',
+          tipCollectedCents: body.tipCollectedCents ?? 0,
+          tipCollectedLabel: body.tipCollectedLabel ?? '$0.00',
           previousTotalCents: body.previousTotalCents ?? 0,
           changePercent: body.changePercent ?? null,
           jobsPaid: body.jobsPaid ?? 0,

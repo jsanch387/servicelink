@@ -42,6 +42,8 @@ export async function GET(request: NextRequest) {
         totalLabel: result.totalLabel,
         taxCollectedCents: result.taxCollectedCents,
         taxCollectedLabel: result.taxCollectedLabel,
+        tipCollectedCents: result.tipCollectedCents,
+        tipCollectedLabel: result.tipCollectedLabel,
         previousTotalCents: result.previousTotalCents,
         changePercent: result.changePercent,
         jobsPaid: result.jobsPaid,

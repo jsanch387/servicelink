@@ -142,4 +142,39 @@ describe('BookingDetailServiceSection', () => {
     expect(screen.getByText('$1.91')).toBeTruthy();
     expect(screen.getByText('$86.91')).toBeTruthy();
   });
+
+  it('adds fees, subtracts discounts, and lists the tip off the total', () => {
+    render(
+      <BookingDetailServiceSection
+        booking={baseBooking({
+          servicePriceCents: 150_00,
+          jobs: [
+            {
+              serviceName: 'Full detail',
+              servicePriceOptionLabel: null,
+              servicePriceCents: 150_00,
+              durationMinutes: 60,
+              selectedAddOns: [],
+              vehicleLabel: null,
+            },
+          ],
+          closeout: {
+            lines: [
+              { kind: 'fee', label: 'Pet hair', amountCents: 20_00 },
+              { kind: 'discount', label: 'Loyalty', amountCents: 10_00 },
+            ],
+            tipCents: 5_00,
+          },
+        })}
+      />
+    );
+
+    expect(screen.getByText('Pet hair')).toBeTruthy();
+    expect(screen.getByText('+$20.00')).toBeTruthy();
+    expect(screen.getByText('Loyalty')).toBeTruthy();
+    expect(screen.getByText('−$10.00')).toBeTruthy();
+    expect(screen.getByText('Tip')).toBeTruthy();
+    expect(screen.getByText('$5.00')).toBeTruthy();
+    expect(screen.getByText('$160.00')).toBeTruthy();
+  });
 });

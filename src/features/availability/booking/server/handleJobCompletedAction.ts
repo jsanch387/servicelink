@@ -26,7 +26,10 @@ import {
   logJobCompletedFinished,
   logJobCompletedStage,
 } from './jobCompletedRouteLog';
-import { parseJobCompletedBody } from './parseJobCompletedBody';
+import {
+  JOB_COMPLETED_CLIENT_ERROR,
+  parseJobCompletedBody,
+} from './parseJobCompletedBody';
 import { persistJobCompletedTransaction } from './persistJobCompletedTransaction';
 import { resolveTapToPayBookingContext } from './resolveTapToPayBookingContext';
 import {
@@ -62,6 +65,17 @@ interface BookingPaymentsRow {
 interface JobCompletedAuth {
   user: { id: string };
   supabase: SupabaseClient;
+}
+
+/** Phone copy for the card failures this close-out is allowed to explain. */
+function phoneErrorForTapVerification(error: string): string {
+  if (
+    error === 'Payment has not completed yet.' ||
+    error === 'Payment amount does not match.'
+  ) {
+    return JOB_COMPLETED_CLIENT_ERROR.cardChargeMismatch;
+  }
+  return error;
 }
 
 function idempotentSuccess(
@@ -259,7 +273,23 @@ export async function handleJobCompletedAction(opts: {
   const sessionPayment = parsed.body.sessionPayment;
   let sessionPaymentForDue = sessionPayment;
   let tapTipCents = 0;
+  let offlineTipCents = 0;
   let tapStripeAccountId: string | null = null;
+
+  // Door methods include the tip in amountCents. The job balance uses only
+  // the pre-tip portion, so a tip on a paid visit does not look like an overpay.
+  if (
+    sessionPayment &&
+    (sessionPayment.method === 'cash' ||
+      sessionPayment.method === 'payment_app' ||
+      sessionPayment.method === 'other')
+  ) {
+    offlineTipCents = parsed.body.tipCents ?? 0;
+    sessionPaymentForDue = {
+      ...sessionPayment,
+      amountCents: sessionPayment.amountCents - offlineTipCents,
+    };
+  }
 
   if (sessionPayment?.method === 'tap_to_pay') {
     if (!sessionPayment.stripePaymentIntentId) {
@@ -270,7 +300,7 @@ export async function handleJobCompletedAction(opts: {
       return NextResponse.json(
         {
           success: false,
-          error: 'Tap to Pay requires stripePaymentIntentId.',
+          error: JOB_COMPLETED_CLIENT_ERROR.cardChargeMismatch,
         },
         { status: 400 }
       );
@@ -304,7 +334,10 @@ export async function handleJobCompletedAction(opts: {
         reason: verified.error,
       });
       return NextResponse.json(
-        { success: false, error: verified.error },
+        {
+          success: false,
+          error: phoneErrorForTapVerification(verified.error),
+        },
         { status: verified.httpStatus }
       );
     }
@@ -317,7 +350,7 @@ export async function handleJobCompletedAction(opts: {
       return NextResponse.json(
         {
           success: false,
-          error: 'Payment amount does not match the amount due.',
+          error: JOB_COMPLETED_CLIENT_ERROR.cardChargeMismatch,
         },
         { status: 400 }
       );
@@ -332,7 +365,7 @@ export async function handleJobCompletedAction(opts: {
       return NextResponse.json(
         {
           success: false,
-          error: 'Payment amount does not match the amount due.',
+          error: JOB_COMPLETED_CLIENT_ERROR.tipLargerThanCollected,
         },
         { status: 400 }
       );
@@ -386,7 +419,7 @@ export async function handleJobCompletedAction(opts: {
     logJobCompletedStage(trace, 'rejected', {
       httpStatus: 400,
       reason: stillDue
-        ? 'Payment is still due on this booking.'
+        ? JOB_COMPLETED_CLIENT_ERROR.stillDue
         : 'payment_amount_mismatch',
       amountDueCents: amountDue.amountDueCents,
       adjustedTotalCents: amountDue.adjustedTotalCents,
@@ -403,7 +436,7 @@ export async function handleJobCompletedAction(opts: {
       {
         success: false,
         error: stillDue
-          ? 'Payment is still due on this booking.'
+          ? JOB_COMPLETED_CLIENT_ERROR.stillDue
           : 'Payment amount does not match the amount due.',
       },
       { status: 400 }
@@ -434,7 +467,8 @@ export async function handleJobCompletedAction(opts: {
     workHandoffStatus,
     body: parsed.body,
     amountDue,
-    tipCents: tapTipCents,
+    tipCents:
+      sessionPayment?.method === 'tap_to_pay' ? tapTipCents : offlineTipCents,
     requestId,
   });
 

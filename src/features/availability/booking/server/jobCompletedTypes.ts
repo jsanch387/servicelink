@@ -33,6 +33,13 @@ export interface JobCompletedRequestBody {
   action: typeof JOB_COMPLETED_ACTION;
   sessionFees?: JobCompletedSessionFeeInput[];
   sessionPayment?: JobCompletedSessionPaymentInput;
+  /**
+   * Customer tip in cents for cash, payment app, or other.
+   * Omitted when there is no tip. Included in `sessionPayment.amountCents`.
+   * Not a fee line and not part of the job price. Tap to Pay ignores this
+   * and keeps the tip from the verified PaymentIntent.
+   */
+  tipCents?: number;
 }
 
 export interface JobCompletedSuccessResponse {
