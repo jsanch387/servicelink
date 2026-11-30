@@ -300,8 +300,5 @@ export function filterActivity(
   filter: ActivityFilter
 ): ActivityEntry[] {
   if (filter === 'all') return [...entries];
-  if (filter === 'outcome') {
-    return entries.filter(entry => entry.kind === 'outcome');
-  }
   return entries.filter(entry => entry.topic === filter);
 }

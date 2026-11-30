@@ -159,6 +159,70 @@ describe('Assistant sample day', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows the welcome modal and lets you page through it', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <AssistantPage
+        today={today}
+        usage={usage}
+        chatUsage={chatUsage}
+        isPro
+        showWelcome
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Hello, I’m your assistant' })
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(
+      screen.getByRole('heading', { name: 'Here’s how I can help' })
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Request reviews from customers who haven’t left one'
+      )
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(
+      screen.getByRole('heading', { name: 'Ask me about your business' })
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Get started' }));
+    expect(
+      screen.queryByRole('heading', { name: 'Hello, I’m your assistant' })
+    ).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Assistant' })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/assistant/welcome-seen', {
+      method: 'POST',
+    });
+  });
+
+  it('does not show welcome when already seen', () => {
+    render(
+      <AssistantPage
+        today={today}
+        usage={usage}
+        chatUsage={chatUsage}
+        isPro
+        showWelcome={false}
+      />
+    );
+
+    expect(
+      screen.queryByRole('heading', { name: 'Hello, I’m your assistant' })
+    ).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Assistant' })).toBeTruthy();
+  });
+
   it('opens check-ins and marks selected texts sent', async () => {
     const user = userEvent.setup();
     render(
@@ -229,7 +293,17 @@ describe('Assistant sample day', () => {
 
     await user.click(screen.getByRole('button', { name: 'View all' }));
 
-    expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Activity', level: 2 })
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Assistant' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Action' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Customer' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Assistant' }));
+    expect(
+      screen.getByRole('button', { name: 'View all' })
+    ).toBeTruthy();
   });
 
   it('sends an ask suggestion through chat', async () => {

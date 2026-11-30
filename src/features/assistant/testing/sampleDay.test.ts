@@ -47,15 +47,16 @@ describe('assistant sample day', () => {
       'Review follow-up — resulted in a review',
       'Reminders sent for tomorrow',
     ]);
-    expect(filterActivity(entries, 'outcome').map(entry => entry.id)).toEqual([
-      'sarah-booked',
-      'jane-reviewed',
-    ]);
     expect(filterActivity(entries, 'review').map(entry => entry.id)).toEqual([
       'jane-prepared',
       'jane-sent',
       'dana-invite',
       'jane-reviewed',
+    ]);
+    expect(filterActivity(entries, 'rebook').map(entry => entry.id)).toEqual([
+      'sarah-prepared',
+      'sarah-sent',
+      'sarah-booked',
     ]);
   });
 });

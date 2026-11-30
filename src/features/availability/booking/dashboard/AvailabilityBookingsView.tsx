@@ -317,35 +317,7 @@ export function AvailabilityBookingsView({
           selectedBooking ? 'overflow-hidden' : 'overflow-y-auto'
         }`}
       >
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="text-3xl font-bold leading-none text-white">
-                Bookings
-              </h1>
-              <p className="mt-1 text-gray-400">
-                Appointments on the list or the calendar.
-              </p>
-            </div>
-            {canWriteBookings ? (
-              <Button
-                href={newAppointment.enabled ? newAppointment.href : undefined}
-                onClick={
-                  newAppointment.enabled
-                    ? undefined
-                    : newAppointment.onBlockedClick
-                }
-                variant="inverse"
-                size="sm"
-                icon={<PlusIcon className="h-4 w-4" aria-hidden />}
-                className="w-full shrink-0 sm:w-auto"
-                title={newAppointment.title}
-                aria-label={newAppointment.ariaLabel}
-              >
-                New appointment
-              </Button>
-            ) : null}
-          </header>
+        <div className="mx-auto w-full max-w-[96rem] px-4 py-6 sm:px-5 sm:py-8 lg:px-6">
           {newAppointment.notice ? (
             <div
               role="status"
@@ -379,18 +351,36 @@ export function AvailabilityBookingsView({
               value={calendarMode}
               onChange={setCalendarMode}
             />
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {canAssignBookings ? (
                 <BookingsAssignedToMeFilter
                   pressed={assignedToMe}
                   onPressedChange={setAssignedToMe}
                 />
               ) : null}
-              {calendarMode === 'list' ? (
-                <BookingsStatusFilter
-                  value={activeTab}
-                  onChange={setActiveTab}
-                />
+              <BookingsStatusFilter
+                value={activeTab}
+                onChange={setActiveTab}
+              />
+              {canWriteBookings ? (
+                <Button
+                  href={
+                    newAppointment.enabled ? newAppointment.href : undefined
+                  }
+                  onClick={
+                    newAppointment.enabled
+                      ? undefined
+                      : newAppointment.onBlockedClick
+                  }
+                  variant="inverse"
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4" aria-hidden />}
+                  className="shrink-0"
+                  title={newAppointment.title}
+                  aria-label={newAppointment.ariaLabel}
+                >
+                  New appointment
+                </Button>
               ) : null}
             </div>
           </div>

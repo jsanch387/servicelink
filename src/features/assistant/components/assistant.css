@@ -120,11 +120,67 @@
   animation-delay: 280ms;
 }
 
+@keyframes assistant-welcome-hello {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.04);
+  }
+  75% {
+    transform: translateY(2px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes assistant-welcome-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(7deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+.assistant-welcome-mark {
+  animation: assistant-welcome-hello 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 80%;
+}
+
+.assistant-welcome-mark > span {
+  animation: assistant-welcome-wave 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.55s
+    both;
+  transform-origin: 50% 80%;
+  display: inline-flex;
+}
+
+.assistant-welcome-step {
+  animation: assistant-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .assistant-rise,
   .assistant-fade,
   .assistant-card,
-  .assistant-rail-motion {
+  .assistant-rail-motion,
+  .assistant-welcome-mark,
+  .assistant-welcome-mark > span,
+  .assistant-welcome-step {
     animation: none;
     transition: none;
   }

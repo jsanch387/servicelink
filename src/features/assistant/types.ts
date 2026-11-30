@@ -46,7 +46,7 @@ export type ActivityKind =
   | 'outcome'
   | 'reminder';
 
-export type ActivityFilter = 'all' | 'review' | 'rebook' | 'outcome';
+export type ActivityFilter = 'all' | 'review' | 'rebook';
 
 export type ActivityTopic = 'brief' | 'review' | 'rebook' | 'reminder';
 

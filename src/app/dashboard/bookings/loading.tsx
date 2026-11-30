@@ -1,25 +1,31 @@
 /**
  * Loading state for Bookings page.
- * Matches the live list: heading, layout toggle, and table rows.
+ * Matches the live chrome: List/Calendar toggle, filters, New appointment, content.
  */
 
 import { CalendarListSkeleton } from '@/features/availability/booking/dashboard/calendar/CalendarSkeletons';
+
+function Pulse({ className }: { className: string }) {
+  return <div className={`animate-pulse rounded bg-white/10 ${className}`} />;
+}
 
 export default function BookingsLoading() {
   return (
     <main className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden text-white">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="h-8 w-40 animate-pulse rounded bg-white/10" />
-              <div className="mt-2 h-4 w-64 animate-pulse rounded bg-white/[0.06]" />
+        <div className="mx-auto w-full max-w-[96rem] px-4 py-6 sm:px-5 sm:py-8 lg:px-6">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              className="inline-flex h-10 w-fit items-center rounded-[10px] border border-white/15 bg-white/[0.03] p-0.5"
+              aria-hidden
+            >
+              <Pulse className="h-8 w-[4.5rem] rounded-[8px]" />
+              <Pulse className="h-8 w-[4.5rem] rounded-[8px] bg-transparent" />
             </div>
-            <div className="h-9 w-full animate-pulse rounded-lg bg-white/[0.08] sm:w-40" />
-          </header>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="h-10 w-44 animate-pulse rounded-[10px] bg-white/[0.06]" />
-            <div className="h-10 w-24 animate-pulse rounded-[10px] bg-white/[0.06]" />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Pulse className="h-9 w-28 rounded-[10px]" />
+              <Pulse className="h-9 w-36 rounded-[10px]" />
+            </div>
           </div>
           <CalendarListSkeleton />
         </div>

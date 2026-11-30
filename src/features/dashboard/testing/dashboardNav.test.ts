@@ -5,6 +5,7 @@ import {
 } from '@/features/team/constants/teamPermissions';
 import { describe, expect, it } from 'vitest';
 import {
+  getDashboardPageBadge,
   getDashboardPageTitle,
   getVisibleDashboardNavEntries,
   getVisibleDashboardNavItems,
@@ -109,11 +110,13 @@ describe('getVisibleDashboardNavItems', () => {
       showMembershipsNav: true,
       showTeamNav: true,
       showInvoicesNav: true,
+      showAssistantNav: true,
       can: managerCan,
     }).map(item => item.name);
 
     expect(names).toEqual([
       'Dashboard',
+      'Assistant',
       'Booking link',
       'Services',
       'Bookings',
@@ -134,6 +137,7 @@ describe('getVisibleDashboardNavItems', () => {
     const entries = getVisibleDashboardNavEntries({
       hasShopAccess: true,
       showMembershipsNav: true,
+      showAssistantNav: true,
       can: ownerCan,
     });
     const money = entries.find(
@@ -229,6 +233,28 @@ describe('getVisibleDashboardNavItems', () => {
 
     expect(names).not.toContain('Team');
   });
+
+  it('hides Assistant when the rollout flag is off', () => {
+    const names = getVisibleDashboardNavItems({
+      hasShopAccess: true,
+      showMembershipsNav: false,
+      showAssistantNav: false,
+      can: ownerCan,
+    }).map(item => item.name);
+
+    expect(names).not.toContain('Assistant');
+  });
+
+  it('shows Assistant when the rollout flag is on', () => {
+    const names = getVisibleDashboardNavItems({
+      hasShopAccess: true,
+      showMembershipsNav: false,
+      showAssistantNav: true,
+      can: ownerCan,
+    }).map(item => item.name);
+
+    expect(names).toContain('Assistant');
+  });
 });
 
 describe('getDashboardPageTitle', () => {
@@ -294,8 +320,8 @@ describe('getDashboardPageTitle', () => {
     expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS)).toBe('Settings');
   });
 
-  it('returns Contact us for the contact route', () => {
-    expect(getDashboardPageTitle(ROUTES.DASHBOARD.CONTACT)).toBe('Contact us');
+  it('returns Help for the contact route', () => {
+    expect(getDashboardPageTitle(ROUTES.DASHBOARD.CONTACT)).toBe('Help');
   });
 
   it('names payments sub-screens', () => {
@@ -309,5 +335,15 @@ describe('getDashboardPageTitle', () => {
     expect(getDashboardPageTitle(ROUTES.DASHBOARD.PAYMENTS_FEES)).toBe(
       'Stripe fees'
     );
+  });
+});
+
+describe('getDashboardPageBadge', () => {
+  it('marks Assistant as beta', () => {
+    expect(getDashboardPageBadge(ROUTES.DASHBOARD.ASSISTANT)).toBe('beta');
+  });
+
+  it('returns null for pages without a badge', () => {
+    expect(getDashboardPageBadge('/dashboard/bookings')).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   DashboardAccessProvider,
   NO_DASHBOARD_ACCESS,
 } from '../context/DashboardAccessContext';
+import { isOwnerEmailAllowedForAssistantRollout } from '@/features/assistant/config/assistantRolloutAllowlist';
 import { isOwnerEmailAllowedForInvoicesRollout } from '@/features/invoices/config/invoicesRolloutAllowlist';
 import { isOwnerEmailAllowedForTeamRollout } from '@/features/team/config/teamRolloutAllowlist';
 import { useDashboardSidebarCollapsed } from '../hooks/useDashboardSidebarCollapsed';
@@ -67,6 +68,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           showMembershipsNav={showMembershipsNav}
           showTeamNav={isOwnerEmailAllowedForTeamRollout(accountEmail)}
           showInvoicesNav={isOwnerEmailAllowedForInvoicesRollout(accountEmail)}
+          showAssistantNav={isOwnerEmailAllowedForAssistantRollout(
+            accountEmail
+          )}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed(current => !current)}
         />

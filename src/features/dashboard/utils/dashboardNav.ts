@@ -31,10 +31,11 @@ export type DashboardNavItem = {
   requiresMemberships?: boolean;
   requiresTeamRollout?: boolean;
   requiresInvoicesRollout?: boolean;
+  requiresAssistantRollout?: boolean;
   requiresAvailability?: boolean;
   requiredPermission?: TeamPermission;
   activePathPrefix?: string;
-  badge?: 'new';
+  badge?: 'new' | 'beta';
   /** Collapsible side-nav group. Omitted items stay as their own row. */
   navGroup?: 'shop' | 'schedule' | 'money';
 };
@@ -95,8 +96,9 @@ const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: ROUTES.DASHBOARD.ASSISTANT,
     icon: LuBot as ComponentType<SVGProps<SVGSVGElement>>,
     requiresOnboarding: true,
+    requiresAssistantRollout: true,
     requiredPermission: 'customers.read',
-    badge: 'new',
+    badge: 'beta',
     activePathPrefix: '/dashboard/assistant',
   },
   {
@@ -234,6 +236,7 @@ export function getVisibleDashboardNavItems({
   showMembershipsNav,
   showTeamNav = false,
   showInvoicesNav = true,
+  showAssistantNav = false,
   can,
 }: {
   hasShopAccess: boolean;
@@ -241,6 +244,8 @@ export function getVisibleDashboardNavItems({
   showTeamNav?: boolean;
   /** When false, Invoices stays out of the side nav. */
   showInvoicesNav?: boolean;
+  /** When false, Assistant stays out of the side nav. */
+  showAssistantNav?: boolean;
   can: (permission: TeamPermission) => boolean;
 }): DashboardNavItem[] {
   return DASHBOARD_NAV_ITEMS.filter(item => {
@@ -248,6 +253,7 @@ export function getVisibleDashboardNavItems({
     if (item.requiresMemberships && !showMembershipsNav) return false;
     if (item.requiresTeamRollout && !showTeamNav) return false;
     if (item.requiresInvoicesRollout && !showInvoicesNav) return false;
+    if (item.requiresAssistantRollout && !showAssistantNav) return false;
     if (item.requiresAvailability && !AVAILABILITY_FEATURE_ENABLED)
       return false;
     if (item.requiredPermission && !can(item.requiredPermission)) return false;
@@ -261,6 +267,7 @@ export function getVisibleDashboardNavEntries(args: {
   showMembershipsNav: boolean;
   showTeamNav?: boolean;
   showInvoicesNav?: boolean;
+  showAssistantNav?: boolean;
   can: (permission: TeamPermission) => boolean;
 }): DashboardNavEntry[] {
   const visible = getVisibleDashboardNavItems(args);
@@ -313,7 +320,7 @@ export function getVisibleDashboardNavEntries(args: {
 
 export function getDashboardPageTitle(pathname: string): string | null {
   if (pathname === ROUTES.DASHBOARD.SETTINGS) return 'Settings';
-  if (pathname === ROUTES.DASHBOARD.CONTACT) return 'Contact us';
+  if (pathname === ROUTES.DASHBOARD.CONTACT) return 'Help';
   if (pathname.startsWith(`${ROUTES.DASHBOARD.UPGRADE}`)) return 'Upgrade';
   if (pathname === ROUTES.DASHBOARD.PAYMENTS) return 'Revenue';
   if (pathname.startsWith(ROUTES.DASHBOARD.PAYMENTS_TRANSACTIONS)) {
@@ -335,4 +342,14 @@ export function getDashboardPageTitle(pathname: string): string | null {
     isDashboardNavItemActive(pathname, item)
   );
   return match?.name ?? null;
+}
+
+/** Side-nav badge for the current page title (e.g. Beta next to Assistant). */
+export function getDashboardPageBadge(
+  pathname: string
+): 'new' | 'beta' | null {
+  const match = DASHBOARD_NAV_ITEMS.find(item =>
+    isDashboardNavItemActive(pathname, item)
+  );
+  return match?.badge ?? null;
 }

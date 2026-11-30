@@ -1,4 +1,4 @@
-import { Button, StatusPill, TextArea } from '@/components/shared';
+import { Button, GlassCard, StatusPill, TextArea } from '@/components/shared';
 import React from 'react';
 
 import type { AssistantDraft } from '../types';
@@ -19,7 +19,7 @@ export function DraftMessageCard({
   const resolved = draft.status !== 'ready';
 
   return (
-    <article className="flex h-full flex-col rounded-[26px] border border-white/[0.08] bg-white/[0.03] p-4">
+    <GlassCard rounded="rounded-2xl" padding="md" className="flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-base font-medium tracking-tight text-white">
@@ -74,6 +74,6 @@ export function DraftMessageCard({
           </>
         )}
       </div>
-    </article>
+    </GlassCard>
   );
 }

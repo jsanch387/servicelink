@@ -1,5 +1,6 @@
 'use client';
 
+import { GlassCard } from '@/components/shared';
 import React from 'react';
 
 import type { ActivityEntry } from '../types';
@@ -16,7 +17,7 @@ export function RecentActivity({
   const rows = entries.slice(0, PREVIEW_LIMIT);
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-white/[0.03]">
+    <GlassCard padding="none" rounded="rounded-2xl">
       <div className="flex items-baseline justify-between gap-3 border-b border-white/[0.06] px-4 pt-4 pb-3 sm:px-5">
         <h3 className="text-sm font-semibold tracking-tight text-white sm:text-base">
           Activity
@@ -58,6 +59,6 @@ export function RecentActivity({
           ))}
         </ul>
       )}
-    </section>
+    </GlassCard>
   );
 }

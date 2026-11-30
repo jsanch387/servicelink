@@ -4,7 +4,7 @@ import {
   ChevronRightIcon,
   LockClosedIcon,
 } from '@heroicons/react/24/outline';
-import { Button } from '@/components/shared';
+import { Button, GlassCard } from '@/components/shared';
 import { PaymentsProTeaserBanner } from '@/features/payments/free-payment-preview';
 import React, { useState } from 'react';
 
@@ -98,7 +98,7 @@ export function MorningMoment({
 
         <section className="-mt-2 grid gap-3">
           {openGroups.length > 0 ? (
-            <div className="overflow-hidden rounded-[22px] border border-white/[0.08] bg-white/[0.03]">
+            <GlassCard padding="none" rounded="rounded-2xl">
               <ul>
                 {openGroups.map((group, index) => {
                   const count = group.open.length;
@@ -126,7 +126,7 @@ export function MorningMoment({
                         title={unlocked ? undefined : 'Pro feature'}
                         className="flex w-full cursor-pointer items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-white/[0.04] sm:gap-5 sm:px-5 sm:py-5"
                       >
-                        <span className="w-8 shrink-0 text-2xl font-semibold tracking-tight text-white tabular-nums sm:w-10 sm:text-3xl">
+                        <span className="inline-flex w-8 shrink-0 items-center justify-center text-center text-2xl font-semibold tracking-tight text-white tabular-nums sm:w-10 sm:text-3xl">
                           {count}
                         </span>
                         <span className="min-w-0 flex-1">
@@ -153,7 +153,7 @@ export function MorningMoment({
                   );
                 })}
               </ul>
-            </div>
+            </GlassCard>
           ) : null}
 
           <RecentActivity entries={activity} onViewAll={onOpenActivity} />

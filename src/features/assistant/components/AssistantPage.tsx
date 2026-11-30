@@ -32,6 +32,7 @@ import {
 } from './AssistantMoments';
 import { AssistantProTeaserModalBody } from './AssistantProTeaserModalBody';
 import { AssistantShell } from './AssistantShell';
+import { AssistantWelcomeModal } from './AssistantWelcomeModal';
 import { PrepareMoment } from './PrepareMoment';
 
 function successDraftIds(
@@ -132,12 +133,15 @@ export function AssistantPage({
   usage: initialUsage,
   chatUsage,
   isPro = false,
+  showWelcome = false,
 }: {
   today: AssistantToday;
   usage: AssistantTextUsage;
   chatUsage: AssistantChatUsage;
   /** Pro unlocks prepare/send and Ask chat. Free sees real data + teaser. */
   isPro?: boolean;
+  /** Open the first-run welcome until the user skips or finishes. */
+  showWelcome?: boolean;
 }) {
   const [moment, setMoment] = useState<DayMoment>('morning');
   const [view, setView] = useState<AssistantView>('today');
@@ -147,6 +151,16 @@ export function AssistantPage({
   const [usage, setUsage] = useState(initialUsage);
   const [pendingAction, setPendingAction] = useState<'send' | null>(null);
   const [proTeaserOpen, setProTeaserOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(showWelcome);
+
+  const dismissWelcome = async () => {
+    setWelcomeOpen(false);
+    try {
+      await fetch(ASSISTANT_API.WELCOME_SEEN, { method: 'POST' });
+    } catch {
+      // Modal should still dismiss if mark-as-seen fails.
+    }
+  };
 
   const entries = useMemo(
     () => filterActivity(today.activity, filter),
@@ -250,17 +264,16 @@ export function AssistantPage({
           morningLayout ? '' : 'px-4 sm:px-8 lg:px-12'
         }`}
       >
-        {view === 'activity' ||
-        (moment !== 'morning' && moment !== 'prepare') ? (
+        {view === 'today' &&
+        moment !== 'morning' &&
+        moment !== 'prepare' ? (
           <div className="mb-4 flex justify-end">
             <button
               type="button"
-              onClick={() =>
-                setView(current => (current === 'today' ? 'activity' : 'today'))
-              }
+              onClick={() => setView('activity')}
               className="cursor-pointer text-sm text-zinc-400 transition-colors hover:text-white"
             >
-              {view === 'today' ? 'Activity' : 'Today'}
+              Activity
             </button>
           </div>
         ) : null}
@@ -274,6 +287,7 @@ export function AssistantPage({
               entries={entries}
               filter={filter}
               onFilterChange={setFilter}
+              onBack={() => setView('today')}
             />
           ) : null}
 
@@ -332,6 +346,8 @@ export function AssistantPage({
           ) : null}
         </div>
       </div>
+
+      <AssistantWelcomeModal isOpen={welcomeOpen} onClose={dismissWelcome} />
 
       <Modal
         isOpen={proTeaserOpen}

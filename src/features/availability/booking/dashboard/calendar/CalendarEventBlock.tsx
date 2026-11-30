@@ -51,7 +51,7 @@ export function CalendarEventBlock({
       type="button"
       disabled={!clickable}
       onClick={onSelect}
-      className={`absolute overflow-hidden rounded-lg px-2 text-left ${
+      className={`absolute overflow-hidden rounded-[4px] px-2 text-left ${
         compact ? 'py-1' : 'py-1.5'
       } ${eventChipClass(event.status, event.kind)} ${
         clickable ? 'cursor-pointer hover:brightness-110' : 'cursor-default'

@@ -40,6 +40,7 @@ export function FilterMenu<T extends string>({
   label = 'Filter',
   menuLabel = 'Filter',
   className = '',
+  iconOnlyOnMobile = false,
   expanded,
   onExpandedChange,
 }: {
@@ -51,6 +52,11 @@ export function FilterMenu<T extends string>({
   className?: string;
   /** Accepted so existing screens can pass it. Every filter uses the filled control. */
   tone?: 'outline' | 'solid';
+  /**
+   * On small screens, show only the filter icon (label returns from `sm`).
+   * Keeps `aria-label` for the selected option.
+   */
+  iconOnlyOnMobile?: boolean;
   /** When set, the parent owns whether the menu is open. */
   expanded?: boolean;
   onExpandedChange?: (open: boolean) => void;
@@ -116,11 +122,19 @@ export function FilterMenu<T extends string>({
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen(!open)}
-        className={className}
+        className={`${
+          iconOnlyOnMobile
+            ? 'w-9 justify-center gap-0 px-0 sm:w-auto sm:justify-start sm:gap-2 sm:px-3.5'
+            : ''
+        } ${className}`.trim()}
       >
-        <span>{label}</span>
+        <span className={iconOnlyOnMobile ? 'hidden sm:inline' : undefined}>
+          {label}
+        </span>
         <AdjustmentsHorizontalIcon
-          className="h-4 w-4 shrink-0 text-gray-400"
+          className={`h-4 w-4 shrink-0 ${
+            isDefault ? 'text-gray-400' : 'text-white'
+          }`}
           aria-hidden
         />
       </FilterButton>

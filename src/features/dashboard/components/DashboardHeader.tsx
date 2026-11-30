@@ -3,10 +3,13 @@
 import { NotificationBell } from '@/features/notifications';
 import React from 'react';
 import { Bars3Icon } from '@heroicons/react/24/outline';
-import { IconButton } from '@/components/shared';
+import { BetaBadge, IconButton, NewBadge } from '@/components/shared';
 import { usePathname } from 'next/navigation';
 import type { DashboardHeaderProps } from '../types/dashboard';
-import { getDashboardPageTitle } from '../utils/dashboardNav';
+import {
+  getDashboardPageBadge,
+  getDashboardPageTitle,
+} from '../utils/dashboardNav';
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onMenuClick,
@@ -15,6 +18,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 }) => {
   const pathname = usePathname();
   const pageTitle = getDashboardPageTitle(pathname);
+  const pageBadge = getDashboardPageBadge(pathname);
 
   return (
     <header className="border-b border-white/[0.06] bg-[var(--dashboard-bg)]/90 backdrop-blur-md">
@@ -28,9 +32,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         />
 
         {pageTitle ? (
-          <p className="min-w-0 truncate text-base font-semibold tracking-tight text-white">
-            {pageTitle}
-          </p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="min-w-0 truncate text-base font-semibold tracking-tight text-white">
+              {pageTitle}
+            </p>
+            {pageBadge === 'beta' ? <BetaBadge /> : null}
+            {pageBadge === 'new' ? <NewBadge /> : null}
+          </div>
         ) : null}
 
         <div className="flex-1" />

@@ -6,4 +6,5 @@ export const ASSISTANT_API = {
   SEND: '/api/assistant/send',
   REVIEW_LINKS: '/api/assistant/review-links',
   CHAT: '/api/assistant/chat',
+  WELCOME_SEEN: '/api/assistant/welcome-seen',
 } as const;

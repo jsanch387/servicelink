@@ -6,7 +6,7 @@ import { useSignOutAndRedirect } from '@/features/auth';
 import {
   AdjustmentsHorizontalIcon,
   ArrowRightStartOnRectangleIcon,
-  ChatBubbleLeftRightIcon,
+  QuestionMarkCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   XMarkIcon,
@@ -29,6 +29,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   showMembershipsNav = false,
   showTeamNav = false,
   showInvoicesNav = false,
+  showAssistantNav = false,
   collapsed = false,
   onToggleCollapsed,
 }) => {
@@ -40,6 +41,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     showMembershipsNav,
     showTeamNav,
     showInvoicesNav,
+    showAssistantNav,
     can: access.can,
   });
   const showSettings = hasShopAccess && access.can('team.manage');
@@ -158,9 +160,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               />
             ) : null}
             <DashboardSidebarNavItem
-              name="Contact us"
+              name="Help"
               href={ROUTES.DASHBOARD.CONTACT}
-              icon={ChatBubbleLeftRightIcon}
+              icon={QuestionMarkCircleIcon}
               isActive={supportActive}
               collapsed={collapsed}
               onNavigate={() => setOpen(false)}

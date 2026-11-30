@@ -29,19 +29,19 @@ export function CalendarMonthView({
   const byDate = groupEventsByDate(events);
 
   return (
-    <div className="-mx-3 sm:mx-0">
-      <div className="grid grid-cols-7">
+    <div>
+      <div className="grid grid-cols-7 border-y border-white/[0.08]">
         {WEEKDAY_LABELS.map(label => (
           <p
             key={label}
-            className="py-2 text-center text-[11px] font-bold tracking-wide text-zinc-400 sm:px-2 sm:py-3 sm:text-left sm:text-xs sm:text-zinc-200"
+            className="px-1 py-2 text-center text-[11px] font-medium text-white/45 sm:px-2 sm:py-2.5 sm:text-left sm:text-xs"
           >
             <span className="sm:hidden">{label.slice(0, 1)}</span>
             <span className="hidden sm:inline">{label}</span>
           </p>
         ))}
       </div>
-      <div className="grid grid-cols-7 border-t border-white/10">
+      <div className="grid grid-cols-7 border-l border-white/[0.08]">
         {gridKeys.map(key => {
           const dayEvents = byDate.get(key) ?? [];
           const hasTimeOff = dayEvents.some(event => event.kind === 'timeOff');
@@ -58,7 +58,7 @@ export function CalendarMonthView({
             <div
               key={key}
               data-time-off={hasTimeOff ? 'true' : undefined}
-              className={`relative flex min-h-[7rem] flex-col overflow-hidden border-b border-r border-white/10 px-1 py-1.5 sm:min-h-[8.5rem] sm:px-2 sm:py-2 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 ${
+              className={`relative flex min-h-[6.5rem] flex-col overflow-hidden border-b border-r border-white/[0.08] px-1 py-1.5 sm:min-h-[8.5rem] sm:px-1.5 sm:py-2 ${
                 hasTimeOff ? TIME_OFF_HATCH_CLASS : ''
               }`}
             >
@@ -68,12 +68,12 @@ export function CalendarMonthView({
                 aria-label={
                   hasTimeOff ? `Open ${key}, time off` : `Open ${key}`
                 }
-                className={`mb-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center self-center rounded-lg text-sm font-bold sm:mb-2 sm:self-start ${
+                className={`mb-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center self-start rounded-full text-xs font-semibold sm:mb-1.5 sm:h-8 sm:w-8 sm:text-sm ${
                   today
                     ? 'bg-white text-black'
                     : inMonth
                       ? 'text-white hover:bg-white/10'
-                      : 'text-zinc-500 hover:bg-white/5'
+                      : 'text-white/35 hover:bg-white/5'
                 }`}
               >
                 {dayNumber(key)}
@@ -99,7 +99,7 @@ export function CalendarMonthView({
                   <button
                     type="button"
                     onClick={() => onSelectDay(key)}
-                    className="cursor-pointer px-1 text-[10px] font-medium text-zinc-400 hover:text-zinc-200 sm:hidden"
+                    className="cursor-pointer px-1 text-[10px] font-medium text-white/45 hover:text-white/70 sm:hidden"
                   >
                     +{mobileExtra} more
                   </button>
@@ -108,7 +108,7 @@ export function CalendarMonthView({
                   <button
                     type="button"
                     onClick={() => onSelectDay(key)}
-                    className="hidden cursor-pointer px-2 text-[11px] font-medium text-zinc-400 hover:text-zinc-200 sm:inline"
+                    className="hidden cursor-pointer px-1.5 text-[11px] font-medium text-white/45 hover:text-white/70 sm:inline"
                   >
                     +{extra} more
                   </button>
