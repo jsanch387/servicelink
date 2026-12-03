@@ -6,6 +6,7 @@
  * Body: { items: [{ customerId, bookingId }] }
  */
 
+import { ASSISTANT_DECISION_BATCH_LIMIT } from '@/features/assistant/server/applyAssistantDecisions';
 import { assistantProRequiredResponse } from '@/features/assistant/server/requireAssistantPro';
 import { resolveAssistantReviewInviteUrl } from '@/features/reviews/server/resolveAssistantReviewInviteUrl';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
@@ -13,7 +14,7 @@ import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import { NextResponse } from 'next/server';
 
-const BATCH_LIMIT = 20;
+const BATCH_LIMIT = ASSISTANT_DECISION_BATCH_LIMIT;
 
 export type AssistantReviewLinksResponse =
   | {
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Provide 1–20 review link items',
+          error: 'Provide 1–10 review link items',
           code: 'invalid_body',
         } satisfies AssistantReviewLinksResponse,
         { status: 400 }

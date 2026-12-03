@@ -167,15 +167,6 @@ export function AssistantPage({
     [today.activity, filter]
   );
 
-  const updateDraft = (
-    id: AssistantDraft['id'],
-    patch: Partial<Pick<AssistantDraft, 'body' | 'status'>>
-  ) => {
-    setDrafts(current =>
-      current.map(draft => (draft.id === id ? { ...draft, ...patch } : draft))
-    );
-  };
-
   const markDrafts = (ids: readonly string[], status: 'sent' | 'skipped') => {
     const idSet = new Set(ids);
     setDrafts(current =>
@@ -226,7 +217,12 @@ export function AssistantPage({
       if (!result) return;
       if (!result.success) {
         if (result.usage) setUsage(result.usage);
-        toast.error(result.error);
+        if (result.code === 'limit_reached') {
+          const limit = result.usage?.limit ?? initialUsage.limit;
+          toast.warning(`Monthly text limit reached (${limit}).`);
+        } else {
+          toast.error(result.error);
+        }
         return;
       }
       setUsage(result.usage);
@@ -264,9 +260,7 @@ export function AssistantPage({
           morningLayout ? '' : 'px-4 sm:px-8 lg:px-12'
         }`}
       >
-        {view === 'today' &&
-        moment !== 'morning' &&
-        moment !== 'prepare' ? (
+        {view === 'today' && moment !== 'morning' && moment !== 'prepare' ? (
           <div className="mb-4 flex justify-end">
             <button
               type="button"
@@ -322,7 +316,6 @@ export function AssistantPage({
                 setPreparedIds(null);
                 setMoment('morning');
               }}
-              onBodyChange={(id, body) => updateDraft(id, { body })}
               onSendSelected={sendSelected}
             />
           ) : null}

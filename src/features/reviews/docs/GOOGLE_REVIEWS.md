@@ -58,17 +58,17 @@ Connect can succeed even when listing lookup fails (quota 0). Pull retries looku
 
 Reviews uses an **Inbox / Settings** section nav (same idea as Payments).
 
-| Surface | What lives there |
-| --- | --- |
-| `/dashboard/reviews` (Inbox) | Star summary + review list |
+| Surface                       | What lives there                                               |
+| ----------------------------- | -------------------------------------------------------------- |
+| `/dashboard/reviews` (Inbox)  | Star summary + review list                                     |
 | `/dashboard/reviews/settings` | Google connect, Google review link, review-request destination |
 
 Card: `ReviewsGoogleConnectCard` on Settings. Destination: `ReviewsRequestDestinationCard`. Copy: `dashboard/copy/googleConnectCopy.ts`. Hook: `useGoogleBusinessConnection`.
 
-| State | What they see on Settings |
-| --- | --- |
-| Not connected | Connect explanation + **Connect to Google** |
-| Connected | Status, truncated review link (copy / open), **Disconnect** (confirm modal), destination choice (ServiceLink vs Google) |
+| State         | What they see on Settings                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Not connected | Connect explanation + **Connect to Google**                                                                             |
+| Connected     | Status, truncated review link (copy / open), **Disconnect** (confirm modal), destination choice (ServiceLink vs Google) |
 
 **Disconnect** revokes the Google token (best effort), deletes `google_business_connections` for the shop, clears imported `google_reviews`, and resets `business_profiles.review_request_destination` to `servicelink`.
 

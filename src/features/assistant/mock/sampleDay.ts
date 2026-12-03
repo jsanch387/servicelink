@@ -15,6 +15,11 @@ export const SAMPLE_JOBS: readonly SampleJob[] = [
   { time: '3:30 PM', title: 'Maintenance wash', customer: 'Dana' },
 ];
 
+const SAMPLE_REVIEW_BODY =
+  'Hi, this is Urban Detailing. Thank you for trusting us. If you have a moment, a review would mean a lot to us: [review link]';
+const SAMPLE_CHECKIN_BODY =
+  "Hi, this is Urban Detailing. Hope you've been well. We'd love to see you again. You can book here whenever you'd like: https://myservicelink.app/urbandetail";
+
 const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
   {
     id: 'jane-review',
@@ -23,7 +28,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'jane',
     subject: 'review_followup',
     detail: 'No review yet. It’s been 3 days.',
-    body: 'Hey Jane, hope the detail is still looking great. Would you mind leaving a quick review when you get a chance? It really helps. [review link]',
+    body: SAMPLE_REVIEW_BODY,
     status: 'ready',
   },
   {
@@ -33,7 +38,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'sarah',
     subject: 'rebook_checkin',
     detail: 'Hasn’t booked in 52 days.',
-    body: 'Hey Sarah, it’s been 52 days since your last detail. I can hold a spot this week or next. Book here: [booking link]. Or call or text me.',
+    body: SAMPLE_CHECKIN_BODY,
     status: 'ready',
   },
   {
@@ -43,7 +48,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'luis',
     subject: 'review_followup',
     detail: 'No review yet. It’s been 5 days.',
-    body: 'Hey Luis, hope the detail is still looking great. Would you mind leaving a quick review when you get a chance? [review link]',
+    body: SAMPLE_REVIEW_BODY,
     status: 'ready',
   },
   {
@@ -53,7 +58,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'priya',
     subject: 'review_followup',
     detail: 'No review yet. It’s been 4 days.',
-    body: 'Hey Priya, hope the detail is still looking great. Would you mind leaving a quick review when you get a chance? [review link]',
+    body: SAMPLE_REVIEW_BODY,
     status: 'ready',
   },
   {
@@ -63,7 +68,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'owen',
     subject: 'review_followup',
     detail: 'No review yet. It’s been 8 days.',
-    body: 'Hey Owen, hope the detail is still looking great. Would you mind leaving a quick review when you get a chance? [review link]',
+    body: SAMPLE_REVIEW_BODY,
     status: 'ready',
   },
   {
@@ -73,7 +78,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'marco',
     subject: 'rebook_checkin',
     detail: 'Hasn’t booked in 61 days.',
-    body: 'Hey Marco, it’s been 61 days since your last detail. I can hold a spot this week or next. Book here: [booking link]. Or call or text me.',
+    body: SAMPLE_CHECKIN_BODY,
     status: 'ready',
   },
   {
@@ -83,7 +88,7 @@ const SAMPLE_DRAFTS: readonly AssistantDraft[] = [
     customerId: 'elena',
     subject: 'rebook_checkin',
     detail: 'Hasn’t booked in 44 days.',
-    body: 'Hey Elena, it’s been 44 days since your last detail. I can hold a spot this week or next. Book here: [booking link]. Or call or text me.',
+    body: SAMPLE_CHECKIN_BODY,
     status: 'ready',
   },
 ];

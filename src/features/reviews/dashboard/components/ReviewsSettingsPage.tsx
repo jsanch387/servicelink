@@ -102,9 +102,7 @@ export const ReviewsSettingsPage: React.FC = () => {
             googleReviewUrl={googleReviewUrl}
             onConnect={() => void startConnect()}
             onDisconnect={
-              googleKnownConnected
-                ? () => setDisconnectOpen(true)
-                : undefined
+              googleKnownConnected ? () => setDisconnectOpen(true) : undefined
             }
           />
           {googleReturnNotice === 'connected' ? (

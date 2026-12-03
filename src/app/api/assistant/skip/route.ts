@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Provide 1–20 valid Assistant items',
+          error: 'Provide 1–10 valid Assistant items',
           code: 'invalid_body',
         } satisfies AssistantDecisionResponse,
         { status: 400 }

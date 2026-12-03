@@ -97,16 +97,17 @@ export async function fetchGoogleLocationReviewLink(
       });
       return {
         ok: false,
-        status: response.status >= 400 && response.status < 600
-          ? response.status
-          : 502,
+        status:
+          response.status >= 400 && response.status < 600
+            ? response.status
+            : 502,
         error: 'Google could not return the listing review link.',
       };
     }
 
-    const json = (await response.json().catch(() => null)) as
-      | LocationMetadataJson
-      | null;
+    const json = (await response
+      .json()
+      .catch(() => null)) as LocationMetadataJson | null;
     const metadata = json?.metadata ?? null;
     const placeId =
       typeof metadata?.placeId === 'string' && metadata.placeId.trim()

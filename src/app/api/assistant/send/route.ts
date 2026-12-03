@@ -4,7 +4,7 @@
  * Send Assistant texts via Telnyx + sms_messages, log `sent` decisions,
  * and count monthly quota only for deliveries.
  * Auth: Bearer or cookie. Requires customers.write.
- * Body: { items: [{ customerId, subject, bookingId?, body? }] }
+ * Body: { items: [{ customerId, subject, bookingId?, body? }] } (1–10 items)
  */
 
 import type {
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Provide 1–20 valid Assistant items',
+          error: 'Provide 1–10 valid Assistant items',
           code: 'invalid_body',
         } satisfies AssistantDecisionResponse,
         { status: 400 }

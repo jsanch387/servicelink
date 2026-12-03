@@ -93,6 +93,7 @@ function person(
 
 const today = buildAssistantToday({
   bookingUrl: 'https://myservicelink.app/shop/book',
+  businessName: 'Urban Detailing',
   now: new Date('2026-10-20T15:00:00.000Z'),
   customers: [
     person('jane', 'Jane Doe', 8, false),
@@ -186,9 +187,7 @@ describe('Assistant sample day', () => {
       screen.getByRole('heading', { name: 'Here’s how I can help' })
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        'Request reviews from customers who haven’t left one'
-      )
+      screen.getByText('Request reviews from customers who haven’t left one')
     ).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -301,9 +300,7 @@ describe('Assistant sample day', () => {
     expect(screen.getByRole('columnheader', { name: 'Customer' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Assistant' }));
-    expect(
-      screen.getByRole('button', { name: 'View all' })
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View all' })).toBeTruthy();
   });
 
   it('sends an ask suggestion through chat', async () => {

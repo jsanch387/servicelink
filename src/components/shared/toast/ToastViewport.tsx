@@ -2,10 +2,10 @@
 
 import {
   CheckCircleIcon,
-  ExclamationTriangleIcon,
   XCircleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
+import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
 import { usePathname } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { useToastStore, type ToastItem, type ToastType } from './toastStore';
@@ -25,7 +25,7 @@ const TYPE_STYLES: Record<
     Icon: CheckCircleIcon,
   },
   warning: {
-    panel: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+    panel: 'border-white/[0.08] bg-[#1c1c1e]/95 text-white',
     icon: 'text-amber-400',
     Icon: ExclamationTriangleIcon,
   },

@@ -43,10 +43,7 @@ export const ReviewsRequestDestinationCard: React.FC<
 }) => {
   if (loading) {
     return (
-      <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-        aria-hidden
-      >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-hidden>
         {[0, 1].map(key => (
           <div
             key={key}
@@ -86,7 +83,9 @@ export const ReviewsRequestDestinationCard: React.FC<
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">{option.label}</p>
+                <p className="text-sm font-semibold text-white">
+                  {option.label}
+                </p>
                 <p className="mt-1 text-sm leading-snug text-zinc-400">
                   {option.hint}
                 </p>

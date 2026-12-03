@@ -20,7 +20,8 @@ import {
   type AssistantTextUsage,
 } from './assistantUsageMonth';
 
-export const ASSISTANT_DECISION_BATCH_LIMIT = 20;
+/** Max texts per send/skip request — keeps batches fast and reliable. */
+export const ASSISTANT_DECISION_BATCH_LIMIT = 10;
 
 export type AssistantDecisionItem = {
   customerId: string;
@@ -89,7 +90,7 @@ export async function applyAssistantSkip(input: {
     return {
       ok: false,
       status: 400,
-      error: 'Provide 1–20 valid Assistant items',
+      error: 'Provide 1–10 valid Assistant items',
       code: 'invalid_body',
     };
   }
@@ -134,7 +135,7 @@ export async function applyAssistantSend(input: {
     return {
       ok: false,
       status: 400,
-      error: 'Provide 1–20 valid Assistant items',
+      error: 'Provide 1–10 valid Assistant items',
       code: 'invalid_body',
     };
   }

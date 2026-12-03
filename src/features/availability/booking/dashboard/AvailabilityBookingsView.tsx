@@ -358,10 +358,7 @@ export function AvailabilityBookingsView({
                   onPressedChange={setAssignedToMe}
                 />
               ) : null}
-              <BookingsStatusFilter
-                value={activeTab}
-                onChange={setActiveTab}
-              />
+              <BookingsStatusFilter value={activeTab} onChange={setActiveTab} />
               {canWriteBookings ? (
                 <Button
                   href={

@@ -43,10 +43,7 @@ describe('disconnectGoogleBusinessConnection', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true } as Response)
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true } as Response));
   });
 
   it('is a no-op success when no connection exists', async () => {
@@ -55,9 +52,9 @@ describe('disconnectGoogleBusinessConnection', () => {
       '../server/disconnectGoogleBusinessConnection'
     );
 
-    await expect(
-      disconnectGoogleBusinessConnection('biz-1')
-    ).resolves.toEqual({ ok: true });
+    await expect(disconnectGoogleBusinessConnection('biz-1')).resolves.toEqual({
+      ok: true,
+    });
     expect(reviewsDeleteEq).not.toHaveBeenCalled();
     expect(connectionDeleteEq).not.toHaveBeenCalled();
     expect(profilesUpdateEq).not.toHaveBeenCalled();
@@ -80,9 +77,9 @@ describe('disconnectGoogleBusinessConnection', () => {
       '../server/disconnectGoogleBusinessConnection'
     );
 
-    await expect(
-      disconnectGoogleBusinessConnection('biz-1')
-    ).resolves.toEqual({ ok: true });
+    await expect(disconnectGoogleBusinessConnection('biz-1')).resolves.toEqual({
+      ok: true,
+    });
 
     expect(fetch).toHaveBeenCalledWith(
       'https://oauth2.googleapis.com/revoke',

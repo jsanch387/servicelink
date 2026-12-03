@@ -29,6 +29,7 @@ describe('buildAssistantToday', () => {
     const today = buildAssistantToday({
       now: NOW,
       bookingUrl: 'https://myservicelink.app/shop/book',
+      businessName: 'Urban Detailing',
       actions: [],
       customers: [
         customer({
@@ -63,8 +64,11 @@ describe('buildAssistantToday', () => {
     expect(today.brief.intro.join(' ')).toContain('2 things');
     expect(today.brief.review).toContain('Jane hasn’t left a review yet');
     expect(today.brief.checkIn).toContain('Sarah hasn’t booked in');
-    expect(today.checkIns[0]?.body).toContain(
-      'https://myservicelink.app/shop/book'
+    expect(today.reviews[0]?.body).toBe(
+      'Hi, this is Urban Detailing. Thank you for trusting us. If you have a moment, a review would mean a lot to us: [review link]'
+    );
+    expect(today.checkIns[0]?.body).toBe(
+      "Hi, this is Urban Detailing. Hope you've been well. We'd love to see you again. You can book here whenever you'd like: https://myservicelink.app/shop/book"
     );
     expect(today.activity).toEqual([]);
   });
@@ -80,6 +84,7 @@ describe('buildAssistantToday', () => {
     const skipped = buildAssistantToday({
       now: NOW,
       bookingUrl: '',
+      businessName: 'Urban Detailing',
       customers: [sarah],
       actions: [
         {
@@ -99,6 +104,7 @@ describe('buildAssistantToday', () => {
     const restored = buildAssistantToday({
       now: NOW,
       bookingUrl: '',
+      businessName: 'Urban Detailing',
       customers: [sarah],
       actions: [
         {
@@ -128,6 +134,7 @@ describe('buildAssistantToday', () => {
     const today = buildAssistantToday({
       now: NOW,
       bookingUrl: '',
+      businessName: 'Urban Detailing',
       actions: [],
       customers: [],
       quotes: [
@@ -191,6 +198,7 @@ describe('buildAssistantToday', () => {
     const today = buildAssistantToday({
       now: NOW,
       bookingUrl: '',
+      businessName: 'Urban Detailing',
       actions: [],
       customers: [
         customer({

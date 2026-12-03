@@ -179,14 +179,8 @@ async function deliverReviewRequest(input: {
   publicReviewUrl: string;
   inviteId: string | null;
 }): Promise<CreateReviewInviteResult> {
-  const {
-    supabase,
-    booking,
-    businessName,
-    recipient,
-    phone,
-    publicReviewUrl,
-  } = input;
+  const { supabase, booking, businessName, recipient, phone, publicReviewUrl } =
+    input;
   const inviteId = input.inviteId ?? '';
   const now = new Date().toISOString();
 

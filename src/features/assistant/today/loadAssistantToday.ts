@@ -55,7 +55,7 @@ export async function loadAssistantToday(
   ] = await Promise.all([
     db
       .from('business_profiles')
-      .select('business_slug, business_link')
+      .select('business_name, business_slug, business_link')
       .eq('id', businessId)
       .maybeSingle(),
     db
@@ -135,6 +135,7 @@ export async function loadAssistantToday(
   }));
 
   const profile = profileResult.data as {
+    business_name: string | null;
     business_slug: string | null;
     business_link: string | null;
   } | null;
@@ -143,6 +144,7 @@ export async function loadAssistantToday(
     customers: customerInputs,
     actions,
     bookingUrl: bookingUrl(profile),
+    businessName: profile?.business_name?.trim() || '',
     now,
   });
 }

@@ -7,9 +7,9 @@ import {
 describe('assistantRolloutAllowlist', () => {
   it('stays closed except for the allowlisted owner', () => {
     expect(ASSISTANT_ROLLOUT_OPEN_TO_ALL).toBe(false);
-    expect(
-      isOwnerEmailAllowedForAssistantRollout('jesuss387@gmail.com')
-    ).toBe(true);
+    expect(isOwnerEmailAllowedForAssistantRollout('jesuss387@gmail.com')).toBe(
+      true
+    );
     expect(
       isOwnerEmailAllowedForAssistantRollout('  JesusS387@gmail.com  ')
     ).toBe(true);

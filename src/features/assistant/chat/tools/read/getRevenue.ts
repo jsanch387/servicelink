@@ -83,7 +83,6 @@ export async function executeGetRevenue(args: {
     return { ok: false, error: 'Could not load revenue right now.' };
   }
 
-  const todayYmd = zonedYmd(now, timeZone);
   let collectedCents = 0;
   let previousCollectedCents = 0;
   let jobCount = 0;

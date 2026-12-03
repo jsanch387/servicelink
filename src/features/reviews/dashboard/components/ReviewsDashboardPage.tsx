@@ -44,7 +44,8 @@ export const ReviewsDashboardPage: React.FC<ReviewsDashboardPageProps> = ({
     loadMoreReviews,
     updateReview,
   } = useDashboardReviews();
-  const { reviewReloadNonce } = useGoogleBusinessConnection(enableGoogleRefresh);
+  const { reviewReloadNonce } =
+    useGoogleBusinessConnection(enableGoogleRefresh);
   const canWriteReviews = useDashboardAccess().can('reviews.write');
   const [filter, setFilter] = useState<ReviewsDashboardFilterId>('all');
   const [openReplyId, setOpenReplyId] = useState<string | null>(null);

@@ -345,9 +345,7 @@ export function getDashboardPageTitle(pathname: string): string | null {
 }
 
 /** Side-nav badge for the current page title (e.g. Beta next to Assistant). */
-export function getDashboardPageBadge(
-  pathname: string
-): 'new' | 'beta' | null {
+export function getDashboardPageBadge(pathname: string): 'new' | 'beta' | null {
   const match = DASHBOARD_NAV_ITEMS.find(item =>
     isDashboardNavItemActive(pathname, item)
   );

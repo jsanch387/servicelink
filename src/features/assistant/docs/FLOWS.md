@@ -103,12 +103,12 @@ sequenceDiagram
 3. `lastVisitDaysAgo > 90` (`REBOOK_CHECKIN_AFTER_DAYS` / needs-attention)
 4. Not suppressed for `rebook_checkin`
 
-**Draft bodies**
+**Draft bodies (fixed for v1 — not editable on prepare)**
 
-- Review: shared copy with placeholder `[review link]` (unique URL injected **at send**)
-- Check-in: includes shop booking URL when available
+- Review: `Hi, this is {businessName}. Thank you for trusting us… [review link]` (unique URL injected **at send**)
+- Check-in: `Hi, this is {businessName}. Hope you've been well…` + booking URL when available
 
-Prepare shows at most **20** rows (`BATCH_LIMIT`).
+Prepare lists everyone due; selection/send is capped at **10** (`ASSISTANT_DECISION_BATCH_LIMIT`).
 
 ---
 
@@ -132,7 +132,7 @@ There is **no** “show again in N days after send” rule yet. Re-ask would nee
 ### Send
 
 1. `POST /api/assistant/send` (`customers.write` + Pro)
-2. For each item (sequential, max 20):
+2. For each item (sequential, max 10):
    - Stop if monthly remaining is 0
    - **Reviews:** resolve unique invite URL (`resolveAssistantReviewInviteUrl`), replace `[review link]`
    - `sendAndRecordSms` with type `assistant_review_followup` or `assistant_rebook_checkin`
@@ -221,7 +221,7 @@ Outbound SMS also respects:
 | Method | Path                          | Purpose                                         |
 | ------ | ----------------------------- | ----------------------------------------------- |
 | `GET`  | `/api/assistant/today`        | Due list + usage                                |
-| `GET`  | `/api/assistant/usage`        | Text usage only                                 |
+| `GET`  | `/api/assistant/usage`        | Text usage + Ask chat usage (`usage` + `chat`)  |
 | `POST` | `/api/assistant/send`         | SMS + decisions + quota (Pro)                   |
 | `POST` | `/api/assistant/skip`         | Log skips (Pro; no UI)                          |
 | `POST` | `/api/assistant/review-links` | Mint URLs (Pro; Send also mints)                |

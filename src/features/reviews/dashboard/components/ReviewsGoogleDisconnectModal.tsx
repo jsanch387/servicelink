@@ -68,7 +68,9 @@ export const ReviewsGoogleDisconnectModal: React.FC<
             className="cursor-pointer"
             onClick={() => void handleConfirm()}
             aria-label={
-              disconnecting ? 'Disconnecting Google' : GOOGLE_CONNECT_DISCONNECT_CONFIRM
+              disconnecting
+                ? 'Disconnecting Google'
+                : GOOGLE_CONNECT_DISCONNECT_CONFIRM
             }
           >
             {GOOGLE_CONNECT_DISCONNECT_CONFIRM}

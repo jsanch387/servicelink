@@ -1,4 +1,7 @@
-import type { AssistantTextUsage } from '../server/assistantUsageMonth';
+import type {
+  AssistantChatUsage,
+  AssistantTextUsage,
+} from '../server/assistantUsageMonth';
 import type { AssistantSendItemResult } from '../server/applyAssistantDecisions';
 import type { AssistantToday } from '../today/buildAssistantToday';
 
@@ -18,6 +21,7 @@ export type AssistantUsageResponse =
   | {
       success: true;
       usage: AssistantTextUsage;
+      chat: AssistantChatUsage;
     }
   | {
       success: false;

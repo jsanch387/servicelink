@@ -418,4 +418,26 @@ describe('applyAssistantDecisions', () => {
     expect(result.code).toBe('limit_reached');
     expect(sendAndRecordSmsMock).not.toHaveBeenCalled();
   });
+
+  it('rejects batches larger than 10', async () => {
+    const items = Array.from({ length: 11 }, (_, index) => ({
+      customerId: `c${index}`,
+      bookingId: null,
+      subject: 'rebook_checkin' as const,
+      body: 'Checking in',
+    }));
+
+    const result = await applyAssistantSend({
+      admin: adminWithPhones({}) as never,
+      businessId: 'biz-1',
+      actorUserId: 'user-1',
+      items,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('invalid_body');
+    expect(result.error).toContain('1–10');
+    expect(sendAndRecordSmsMock).not.toHaveBeenCalled();
+  });
 });

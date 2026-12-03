@@ -53,10 +53,7 @@ export async function setReviewRequestDestination(
   if (!trimmed) {
     return { ok: false, status: 400, error: 'businessId is required' };
   }
-  if (
-    destination !== 'servicelink' &&
-    destination !== 'google'
-  ) {
+  if (destination !== 'servicelink' && destination !== 'google') {
     return {
       ok: false,
       status: 400,

@@ -105,8 +105,27 @@ export function emptyAssistantToday(now: Date = new Date()): AssistantToday {
     customers: [],
     actions: [],
     bookingUrl: '',
+    businessName: '',
     now,
   });
+}
+
+/** Fixed v1 SMS copy — owners cannot edit these on prepare. */
+export function assistantReviewFollowupBody(businessName: string): string {
+  const shop = businessName.trim() || 'us';
+  return `Hi, this is ${shop}. Thank you for trusting us. If you have a moment, a review would mean a lot to us: [review link]`;
+}
+
+export function assistantRebookCheckinBody(
+  businessName: string,
+  bookingUrl: string
+): string {
+  const shop = businessName.trim() || 'us';
+  const link = bookingUrl.trim();
+  if (link) {
+    return `Hi, this is ${shop}. Hope you've been well. We'd love to see you again. You can book here whenever you'd like: ${link}`;
+  }
+  return `Hi, this is ${shop}. Hope you've been well. We'd love to see you again.`;
 }
 
 export function isQuoteWaiting(daysSinceSent: number): boolean {
@@ -127,6 +146,7 @@ export function buildAssistantToday(input: {
   invoices?: readonly AssistantInvoiceInput[];
   actions: readonly AssistantActionInput[];
   bookingUrl: string;
+  businessName: string;
   now?: Date;
 }): AssistantToday {
   const now = input.now ?? new Date();
@@ -135,6 +155,7 @@ export function buildAssistantToday(input: {
   const checkIns: AssistantPerson[] = [];
   const quotes: AssistantPerson[] = [];
   const invoices: AssistantPerson[] = [];
+  const businessName = input.businessName.trim();
 
   for (const customer of input.customers) {
     if (!canReach(customer)) continue;
@@ -149,7 +170,15 @@ export function buildAssistantToday(input: {
       !suppressed.has(key(customer.id, 'review_followup'))
     ) {
       reviews.push(
-        person(customer, 'review_followup', name, days, input.bookingUrl, now)
+        person(
+          customer,
+          'review_followup',
+          name,
+          days,
+          input.bookingUrl,
+          businessName,
+          now
+        )
       );
     }
 
@@ -159,7 +188,15 @@ export function buildAssistantToday(input: {
       !suppressed.has(key(customer.id, 'rebook_checkin'))
     ) {
       checkIns.push(
-        person(customer, 'rebook_checkin', name, days, input.bookingUrl, now)
+        person(
+          customer,
+          'rebook_checkin',
+          name,
+          days,
+          input.bookingUrl,
+          businessName,
+          now
+        )
       );
     }
   }
@@ -210,6 +247,7 @@ function person(
   name: string,
   days: number,
   bookingUrl: string,
+  businessName: string,
   now: Date
 ): AssistantPerson {
   const firstName = name.split(/\s+/)[0] || name;
@@ -226,15 +264,10 @@ function person(
       firstName,
       days,
       detail: `No review yet. It’s been ${days} ${dayWord}.`,
-      body: `Thanks again for trusting us. If you have a minute, a quick review really helps us out: [review link]`,
+      body: assistantReviewFollowupBody(businessName),
       visitDate,
     };
   }
-
-  const link = bookingUrl.trim();
-  const body = link
-    ? `Hey, it’s been a while since your last appointment. Just wanted to share our booking link in case you’re ready to come back in: ${link}`
-    : `Hey, it’s been a while since your last appointment. Just wanted to check in — happy to hold a spot whenever you’re ready.`;
 
   return {
     id: `${customer.id}:rebook_checkin`,
@@ -245,7 +278,7 @@ function person(
     firstName,
     days,
     detail: `Hasn’t booked in ${days} ${dayWord}.`,
-    body,
+    body: assistantRebookCheckinBody(businessName, bookingUrl),
     visitDate,
   };
 }

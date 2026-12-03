@@ -52,6 +52,8 @@ Monthly meter for Assistant outbound texts **and** Ask chat turns. **Limits are 
 UI (texts): prepare pill “`{sent}` of `{limit}` texts this month”.  
 UI (Ask): composer ring; click shows “`{used}` of `{limit}` questions this month”.
 
+**Mobile:** `GET /api/assistant/usage` returns both — `usage` (texts) and sibling `chat` (Ask). See [`docs/contracts/mobile-assistant-usage.md`](../../../../docs/contracts/mobile-assistant-usage.md).
+
 **Monthly reset:** automatic. A new UTC calendar month uses a new `(business_id, year_month)` row (or zero counts). No cron job.
 
 ---

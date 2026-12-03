@@ -88,7 +88,8 @@ export function useGoogleBusinessConnection(
           typeof json.lastSyncedAt === 'string' ? json.lastSyncedAt : null
         );
         setGoogleReviewUrl(
-          typeof json.googleReviewUrl === 'string' && json.googleReviewUrl.trim()
+          typeof json.googleReviewUrl === 'string' &&
+            json.googleReviewUrl.trim()
             ? json.googleReviewUrl.trim()
             : null
         );

@@ -5,14 +5,14 @@ import {
   ChevronLeftIcon,
   MinusIcon,
 } from '@heroicons/react/24/outline';
-import { TextArea } from '@/components/shared';
+import { toast } from '@/components/shared';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { ASSISTANT_BETA_TEXT_LIMIT } from '../constants/assistantBetaLimits';
+import { ASSISTANT_DECISION_BATCH_LIMIT } from '../server/applyAssistantDecisions';
 import type { AssistantTextUsage } from '../server/assistantUsageMonth';
 import type { AssistantDraft } from '../types';
 import { TextUsageRing } from './TextUsageRing';
-
-const BATCH_LIMIT = 20;
 
 function prepareCopy(drafts: readonly AssistantDraft[]) {
   const subject = drafts[0]?.subject;
@@ -75,13 +75,16 @@ function MessageBody({ text }: { text: string }) {
   );
 }
 
+function cappedIds(ids: readonly string[], maxSelectable: number): string[] {
+  return ids.slice(0, Math.max(0, maxSelectable));
+}
+
 export function PrepareMoment({
   drafts,
   usage,
   pending = false,
   pendingAction = null,
   onBack,
-  onBodyChange,
   onSendSelected,
 }: {
   drafts: readonly AssistantDraft[];
@@ -89,12 +92,10 @@ export function PrepareMoment({
   pending?: boolean;
   pendingAction?: 'send' | null;
   onBack: () => void;
-  onBodyChange: (id: AssistantDraft['id'], body: string) => void;
   onSendSelected: (ids: readonly string[]) => void;
 }) {
   const visibleDrafts = useMemo(
-    () =>
-      drafts.filter(draft => draft.status !== 'skipped').slice(0, BATCH_LIMIT),
+    () => drafts.filter(draft => draft.status !== 'skipped'),
     [drafts]
   );
   const readyIds = useMemo(
@@ -104,15 +105,22 @@ export function PrepareMoment({
         .map(draft => draft.id),
     [visibleDrafts]
   );
-  const [selected, setSelected] = useState<string[]>(() => [...readyIds]);
-  const [editing, setEditing] = useState(false);
+  const maxSelectable = Math.min(
+    ASSISTANT_DECISION_BATCH_LIMIT,
+    Math.max(0, usage.remaining)
+  );
+  const [selected, setSelected] = useState<string[]>(() =>
+    cappedIds(readyIds, maxSelectable)
+  );
 
   useEffect(() => {
     setSelected(current => {
-      const next = readyIds.filter(id => current.includes(id));
-      return next.length > 0 ? next : [...readyIds];
+      const kept = readyIds
+        .filter(id => current.includes(id))
+        .slice(0, maxSelectable);
+      return kept.length > 0 ? kept : cappedIds(readyIds, maxSelectable);
     });
-  }, [readyIds]);
+  }, [readyIds, maxSelectable]);
 
   const selectedDrafts = visibleDrafts.filter(draft =>
     selected.includes(draft.id)
@@ -122,28 +130,48 @@ export function PrepareMoment({
   const sendCount = selectedDrafts.filter(
     draft => draft.status === 'ready'
   ).length;
+  const selectableIds = cappedIds(readyIds, maxSelectable);
   const allSelected =
-    readyIds.length > 0 && readyIds.every(id => selected.includes(id));
+    selectableIds.length > 0 &&
+    selectableIds.every(id => selected.includes(id)) &&
+    selected.length === selectableIds.length;
   const someSelected = selected.length > 0 && !allSelected;
-  const overQuota = sendCount > usage.remaining;
-  const sendBlocked = sendCount === 0 || overQuota || Boolean(pending);
+  const atQuota = usage.remaining <= 0;
+  const sendBlocked = sendCount === 0 || atQuota || Boolean(pending);
 
   const toggle = (id: string) => {
-    setSelected(current =>
-      current.includes(id)
-        ? current.filter(item => item !== id)
-        : [...current, id]
-    );
+    setSelected(current => {
+      if (current.includes(id)) {
+        return current.filter(item => item !== id);
+      }
+      if (current.length >= maxSelectable) {
+        if (atQuota) {
+          toast.warning(
+            `Monthly text limit reached (${ASSISTANT_BETA_TEXT_LIMIT}).`
+          );
+        } else {
+          toast.warning(
+            `Send up to ${ASSISTANT_DECISION_BATCH_LIMIT} texts at a time.`
+          );
+        }
+        return current;
+      }
+      return [...current, id];
+    });
   };
 
   const toggleAll = () => {
-    setSelected(allSelected || someSelected ? [] : [...readyIds]);
-  };
-
-  const onSharedBodyChange = (body: string) => {
-    for (const draft of visibleDrafts) {
-      if (draft.status === 'ready') onBodyChange(draft.id, body);
+    if (allSelected || someSelected) {
+      setSelected([]);
+      return;
     }
+    if (maxSelectable <= 0) {
+      toast.warning(
+        `Monthly text limit reached (${ASSISTANT_BETA_TEXT_LIMIT}).`
+      );
+      return;
+    }
+    setSelected(cappedIds(readyIds, maxSelectable));
   };
 
   const selectedReadyIds = selectedDrafts
@@ -181,7 +209,54 @@ export function PrepareMoment({
       </header>
 
       <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_600px] lg:items-start">
-        <section className="min-w-0 overflow-hidden rounded-[14px] border border-[#242424] bg-[#181818]">
+        <section className="order-1 flex min-w-0 flex-col gap-3 lg:order-2 lg:sticky lg:top-0">
+          <div className="flex flex-col gap-[14px] rounded-[14px] border border-[#242424] bg-[#181818] p-5">
+            <h3 className="text-[15px] font-semibold text-white">Message</h3>
+            {previewDraft ? (
+              <MessageBody text={previewDraft.body} />
+            ) : (
+              <p className="text-[15px] leading-[1.55] text-[#D4D4D4]">
+                Nothing selected yet.
+              </p>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={sendBlocked}
+              onClick={() => {
+                if (atQuota) {
+                  toast.warning(
+                    `Monthly text limit reached (${ASSISTANT_BETA_TEXT_LIMIT}).`
+                  );
+                  return;
+                }
+                onSendSelected(selectedReadyIds);
+              }}
+              aria-busy={pendingAction === 'send'}
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-5 text-[15px] font-semibold text-[#111111] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {pendingAction === 'send' ? (
+                <>
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-[#111111]/25 border-t-[#111111]"
+                    aria-hidden
+                  />
+                  Sending
+                </>
+              ) : sendCount === 0 ? (
+                'Send texts'
+              ) : sendCount === 1 ? (
+                'Send 1 text'
+              ) : (
+                `Send ${sendCount} texts`
+              )}
+            </button>
+          </div>
+        </section>
+
+        <section className="order-2 min-w-0 overflow-hidden rounded-[14px] border border-[#242424] bg-[#181818] lg:order-1">
           <div className="sticky top-0 z-10 grid min-h-11 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-4 bg-[#181818] px-6">
             <button
               type="button"
@@ -226,67 +301,6 @@ export function PrepareMoment({
               );
             })}
           </ul>
-        </section>
-
-        <section className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-0">
-          <div className="flex flex-col gap-[14px] rounded-[14px] border border-[#242424] bg-[#181818] p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-[15px] font-semibold text-white">Message</h3>
-              <button
-                type="button"
-                onClick={() => setEditing(current => !current)}
-                className="cursor-pointer text-[13px] font-semibold text-[#F5F5F5] underline underline-offset-[3px] transition-colors hover:text-white"
-              >
-                {editing ? 'Done' : 'Edit'}
-              </button>
-            </div>
-            {editing && previewDraft ? (
-              <TextArea
-                aria-label="Message text"
-                value={previewDraft.body}
-                onChange={onSharedBodyChange}
-                rows={8}
-              />
-            ) : previewDraft ? (
-              <MessageBody text={previewDraft.body} />
-            ) : (
-              <p className="text-[15px] leading-[1.55] text-[#D4D4D4]">
-                Nothing selected yet.
-              </p>
-            )}
-          </div>
-
-          {overQuota ? (
-            <p className="text-[13px] font-medium text-[#E57373]" role="alert">
-              Select fewer texts — only {usage.remaining} left this month.
-            </p>
-          ) : null}
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              disabled={sendBlocked}
-              onClick={() => onSendSelected(selectedReadyIds)}
-              aria-busy={pendingAction === 'send'}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-5 text-[15px] font-semibold text-[#111111] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {pendingAction === 'send' ? (
-                <>
-                  <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-[#111111]/25 border-t-[#111111]"
-                    aria-hidden
-                  />
-                  Sending
-                </>
-              ) : sendCount === 0 ? (
-                'Send texts'
-              ) : sendCount === 1 ? (
-                'Send 1 text'
-              ) : (
-                `Send ${sendCount} texts`
-              )}
-            </button>
-          </div>
         </section>
       </div>
     </div>

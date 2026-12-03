@@ -36,6 +36,13 @@ Owner dashboard docs: `src/features/subscriptions/docs/`.
 | [mobile-booking-tap-to-pay.md](./mobile-booking-tap-to-pay.md)                         | Tap to pay                                                             |
 | [mobile-review-invite-on-complete.md](./mobile-review-invite-on-complete.md)           | Review invite                                                          |
 
+## Assistant
+
+| Doc                                                      | What it covers                                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [mobile-assistant-send.md](./mobile-assistant-send.md)   | Prepare → send/skip texts: fixed v1 copy, batch 10, monthly quota, today API |
+| [mobile-assistant-usage.md](./mobile-assistant-usage.md) | `GET /api/assistant/usage` — text `usage` + Ask `chat` monthly caps          |
+
 ## Quotes, maintenance, onboarding, other
 
 | Doc                                                                          | What it covers                                                        |

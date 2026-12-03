@@ -28,7 +28,11 @@ export function DashboardSidebarNavItem({
   badge,
 }: DashboardSidebarNavItemProps) {
   const label =
-    badge === 'new' ? `${name} (New)` : badge === 'beta' ? `${name} (Beta)` : name;
+    badge === 'new'
+      ? `${name} (New)`
+      : badge === 'beta'
+        ? `${name} (Beta)`
+        : name;
   const className = `group flex w-full items-center rounded-lg text-[15px] leading-5 font-medium tracking-tight transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
     collapsed
       ? 'gap-3.5 px-3 py-2.5 lg:justify-center lg:gap-0 lg:px-0 lg:py-2.5'
