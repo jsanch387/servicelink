@@ -267,6 +267,22 @@ export async function POST(
       );
     }
 
+    // Actual visit start clock — job_started only; never overwrite an existing stamp.
+    if (requested === 'job_started') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error: startedAtError } = await (admin as any)
+        .from('bookings')
+        .update({ job_started_at: new Date().toISOString() })
+        .eq('id', booking.id)
+        .is('job_started_at', null);
+      if (startedAtError) {
+        console.error(
+          '[booking-actions] job_started_at stamp failed',
+          startedAtError
+        );
+      }
+    }
+
     const newJobStatus = (updated as { job_status: string }).job_status;
 
     // 9. Non-completing actions: best-effort customer notification (state

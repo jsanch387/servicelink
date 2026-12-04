@@ -67,6 +67,7 @@ interface BookingRow {
 }
 
 let latestTransition: { job_status: string } | null = { job_status: 'unset' };
+let adminUpdatePayloads: Record<string, unknown>[] = [];
 
 interface SupabaseConfig {
   business?: { id: string; business_name: string | null } | null;
@@ -234,6 +235,7 @@ const inProgressAfterHandoff: BookingRow = {
 beforeEach(() => {
   vi.clearAllMocks();
   latestTransition = { job_status: 'unset' };
+  adminUpdatePayloads = [];
   process.env.SMS_OUTBOUND_ENABLED = 'true';
   requireBusinessPermissionMock.mockResolvedValue({
     ok: true,
@@ -258,30 +260,59 @@ beforeEach(() => {
         };
         return chain;
       },
-      update: () => ({
-        eq: () => ({
-          eq: () => ({
-            in: () => ({
-              select: () => ({
-                maybeSingle: () =>
-                  Promise.resolve({ data: latestTransition, error: null }),
-              }),
-            }),
+      update: (payload: Record<string, unknown>) => {
+        adminUpdatePayloads.push(payload);
+        if ('job_started_at' in payload || 'job_finished_at' in payload) {
+          const stampChain = {
+            eq: () => stampChain,
+            is: () => Promise.resolve({ data: null, error: null }),
+          };
+          return stampChain;
+        }
+        if ('work_handoff_status' in payload) {
+          return {
             eq: () => ({
-              is: () => ({
-                select: () => ({
-                  maybeSingle: () =>
-                    Promise.resolve({
-                      data: { work_handoff_status: 'notified' },
-                      error: null,
+              eq: () => ({
+                eq: () => ({
+                  is: () => ({
+                    select: () => ({
+                      maybeSingle: () =>
+                        Promise.resolve({
+                          data: { work_handoff_status: 'notified' },
+                          error: null,
+                        }),
                     }),
+                  }),
                 }),
               }),
-              select: () => Promise.resolve({ data: [], error: null }),
+            }),
+          };
+        }
+        return {
+          eq: () => ({
+            eq: () => ({
+              in: () => ({
+                select: () => ({
+                  maybeSingle: () =>
+                    Promise.resolve({ data: latestTransition, error: null }),
+                }),
+              }),
+              eq: () => ({
+                is: () => ({
+                  select: () => ({
+                    maybeSingle: () =>
+                      Promise.resolve({
+                        data: { work_handoff_status: 'notified' },
+                        error: null,
+                      }),
+                  }),
+                }),
+                select: () => Promise.resolve({ data: [], error: null }),
+              }),
             }),
           }),
-        }),
-      }),
+        };
+      },
     }),
   });
   completeBookingWithSideEffectsMock.mockResolvedValue({
@@ -665,6 +696,149 @@ describe('POST /api/availability/bookings/[id]/actions', () => {
     expect(json.jobStatus).toBe('on_the_way');
     expect(json.sms).toEqual({ sent: false, reason: 'no_phone' });
     expect(sendAndRecordSmsMock).toHaveBeenCalled();
+  });
+
+  describe('actual visit duration stamps', () => {
+    it('job_started sets job_started_at and does not touch duration_minutes', async () => {
+      latestTransition = { job_status: 'in_progress' };
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: { ...baseBooking, job_status: 'on_the_way' },
+            transition: { job_status: 'in_progress' },
+          })
+        )
+      );
+      const res = await POST(postRequest('job_started'), params());
+      expect(res.status).toBe(200);
+      expect(adminUpdatePayloads).toEqual(
+        expect.arrayContaining([
+          { job_status: 'in_progress' },
+          expect.objectContaining({
+            job_started_at: expect.any(String),
+          }),
+        ])
+      );
+      expect(
+        adminUpdatePayloads.some(payload => 'duration_minutes' in payload)
+      ).toBe(false);
+    });
+
+    it('on_the_way does not set job_started_at', async () => {
+      latestTransition = { job_status: 'on_the_way' };
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: baseBooking,
+            transition: { job_status: 'on_the_way' },
+          })
+        )
+      );
+      const res = await POST(postRequest('on_the_way'), params());
+      expect(res.status).toBe(200);
+      expect(
+        adminUpdatePayloads.some(payload => 'job_started_at' in payload)
+      ).toBe(false);
+    });
+
+    it('second job_started does not stamp again', async () => {
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: { ...baseBooking, job_status: 'in_progress' },
+          })
+        )
+      );
+      const res = await POST(postRequest('job_started'), params());
+      expect(res.status).toBe(409);
+      expect(
+        adminUpdatePayloads.some(payload => 'job_started_at' in payload)
+      ).toBe(false);
+    });
+
+    it('Done sets job_finished_at once', async () => {
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: {
+              ...baseBooking,
+              job_status: 'in_progress',
+              work_handoff_status: null,
+            },
+            handoffTransition: { work_handoff_status: 'notified' },
+          })
+        )
+      );
+      const res = await POST(
+        postRequest('work_finished', { notify: true }),
+        params()
+      );
+      expect(res.status).toBe(200);
+      expect(adminUpdatePayloads).toEqual(
+        expect.arrayContaining([
+          { work_handoff_status: 'notified' },
+          expect.objectContaining({
+            job_finished_at: expect.any(String),
+          }),
+        ])
+      );
+    });
+
+    it('Skip sets job_finished_at once', async () => {
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: {
+              ...baseBooking,
+              job_status: 'in_progress',
+              work_handoff_status: null,
+            },
+            handoffTransition: { work_handoff_status: 'skipped' },
+          })
+        )
+      );
+      const res = await POST(
+        postRequest('work_finished', { notify: false }),
+        params()
+      );
+      expect(res.status).toBe(200);
+      expect(adminUpdatePayloads).toEqual(
+        expect.arrayContaining([
+          { work_handoff_status: 'skipped' },
+          expect.objectContaining({
+            job_finished_at: expect.any(String),
+          }),
+        ])
+      );
+    });
+
+    it('duplicate work_finished does not stamp job_finished_at again', async () => {
+      getAuthenticatedUserMock.mockResolvedValue(
+        authOk(
+          makeSupabase({
+            business,
+            booking: {
+              ...baseBooking,
+              job_status: 'in_progress',
+              work_handoff_status: 'notified',
+            },
+          })
+        )
+      );
+      const res = await POST(
+        postRequest('work_finished', { notify: true }),
+        params()
+      );
+      expect(res.status).toBe(200);
+      expect(
+        adminUpdatePayloads.some(payload => 'job_finished_at' in payload)
+      ).toBe(false);
+    });
   });
 
   describe('work_finished (Done / Skip)', () => {

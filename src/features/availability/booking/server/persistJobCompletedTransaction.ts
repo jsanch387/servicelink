@@ -32,6 +32,7 @@ import { sendJobCompletedCustomerNotification } from './sendJobCompletedCustomer
 import { loadBusinessProfileForInvoice } from './loadBusinessProfileForInvoice';
 import { markTapToPayIntentJobCompleted } from './verifyTapToPayPaymentIntent';
 import type { WorkHandoffStatus } from '../workHandoffStatus';
+import { actualDurationFieldsForComplete } from './bookingActualDuration';
 
 const SESSION_FEE_SOURCE = 'owner_complete_screen';
 const SHORT_CODE_INSERT_ATTEMPTS = 5;
@@ -240,9 +241,32 @@ async function markBookingCompleted(
   bookingId: string
 ): Promise<boolean> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: prior, error: priorError } = await (sessionClient as any)
+    .from('bookings')
+    .select('job_started_at, job_finished_at, actual_duration_seconds')
+    .eq('id', bookingId)
+    .eq('status', 'confirmed')
+    .neq('job_status', 'completed')
+    .maybeSingle();
+
+  if (priorError) throw priorError;
+
+  const patch: Record<string, unknown> = {
+    job_status: 'completed',
+    status: 'completed',
+    ...actualDurationFieldsForComplete(
+      prior as {
+        job_started_at?: string | null;
+        job_finished_at?: string | null;
+        actual_duration_seconds?: number | null;
+      } | null
+    ),
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (sessionClient as any)
     .from('bookings')
-    .update({ job_status: 'completed', status: 'completed' })
+    .update(patch)
     .eq('id', bookingId)
     .eq('status', 'confirmed')
     .neq('job_status', 'completed')

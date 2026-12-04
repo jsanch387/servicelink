@@ -174,7 +174,7 @@ async function deliverReviewRequest(input: {
     | 'scheduled_date'
     | 'start_time'
   >;
-  recipient: string;
+  recipient: string | null;
   phone: string;
   publicReviewUrl: string;
   inviteId: string | null;

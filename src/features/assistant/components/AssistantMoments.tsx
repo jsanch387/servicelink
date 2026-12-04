@@ -134,7 +134,7 @@ export function MorningMoment({
                             {groupTitle(group)}
                           </span>
                           <span className="mt-1 block text-sm text-white/60">
-                            {group.subtitle(group.open)}
+                            {group.subtitle()}
                           </span>
                         </span>
                         {unlocked ? (

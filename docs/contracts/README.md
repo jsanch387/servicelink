@@ -29,6 +29,7 @@ Owner dashboard docs: `src/features/subscriptions/docs/`.
 | [mobile-booking-actions.md](./mobile-booking-actions.md)                               | On the way / start / complete + SMS                                    |
 | [mobile-sms-skip.md](./mobile-sms-skip.md)                                             | When we skip the customer text (`sms.reason`); do not block the flow   |
 | [mobile-booking-work-finished.md](./mobile-booking-work-finished.md)                   | Done / Skip                                                            |
+| [mobile-booking-actual-duration.md](./mobile-booking-actual-duration.md)               | Temporary: actual visit duration stamps (read/display on mobile)       |
 | [mobile-booking-job-completed.md](./mobile-booking-job-completed.md)                   | Complete sheet                                                         |
 | [mobile-booking-cancel.md](./mobile-booking-cancel.md)                                 | Cancel appointment                                                     |
 | [mobile-booking-reschedule.md](./mobile-booking-reschedule.md)                         | Reschedule appointment (`PATCH` date + time) + customer email/SMS      |

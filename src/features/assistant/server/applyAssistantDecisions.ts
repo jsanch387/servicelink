@@ -226,7 +226,7 @@ export async function applyAssistantSend(input: {
         customerId: item.customerId,
         subject: item.subject,
         ok: false,
-        reason: sms.reason,
+        reason: sms.sent ? 'error' : sms.reason,
       });
       continue;
     }
