@@ -38,10 +38,11 @@ Owner dashboard docs: `src/features/subscriptions/docs/`.
 
 ## Assistant
 
-| Doc                                                      | What it covers                                                               |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [mobile-assistant-send.md](./mobile-assistant-send.md)   | Prepare → send/skip texts: fixed v1 copy, batch 10, monthly quota, today API |
-| [mobile-assistant-usage.md](./mobile-assistant-usage.md) | `GET /api/assistant/usage` — text `usage` + Ask `chat` monthly caps          |
+| Doc                                                          | What it covers                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [mobile-assistant-send.md](./mobile-assistant-send.md)       | Prepare → send/skip texts: fixed v1 copy, batch 10, monthly quota, today API |
+| [mobile-assistant-usage.md](./mobile-assistant-usage.md)     | `GET /api/assistant/usage` — text `usage` + Ask `chat` monthly caps          |
+| [mobile-assistant-welcome.md](./mobile-assistant-welcome.md) | First-time 3-step welcome modal + `POST /api/assistant/welcome-seen`         |
 
 ## Quotes, maintenance, onboarding, other
 
@@ -54,6 +55,8 @@ Owner dashboard docs: `src/features/subscriptions/docs/`.
 | [mobile-onboarding-complete.md](./mobile-onboarding-complete.md)             | Onboarding complete                                                   |
 | [mobile-stripe-connect-onboarding.md](./mobile-stripe-connect-onboarding.md) | Connect onboarding                                                    |
 | [mobile-google-reviews-connect.md](./mobile-google-reviews-connect.md)       | Connect Google reviews and confirm the import                         |
+| [mobile-reviews-read.md](./mobile-reviews-read.md)                           | Reviews inbox + settings UI (read): list, status, destination         |
+| [mobile-reviews-reply.md](./mobile-reviews-reply.md)                         | Temporary: reply to ServiceLink review (`PATCH /api/reviews/[id]`)    |
 | [mobile-create-payment-link.md](./mobile-create-payment-link.md)             | Create payment → Payment link (`POST /api/payments/link`)             |
 | [mobile-create-payment-tap-to-pay.md](./mobile-create-payment-tap-to-pay.md) | Create payment → Tap to pay (`POST /api/payments/tap-to-pay/intent`)  |
 | [mobile-payments-transactions.md](./mobile-payments-transactions.md)         | Payments → Transactions (`GET /api/payments/transactions`)            |

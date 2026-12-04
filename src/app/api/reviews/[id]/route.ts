@@ -1,8 +1,17 @@
+/**
+ * PATCH /api/reviews/[id]
+ *
+ * Set or clear owner reply on a ServiceLink review.
+ * Auth: Bearer (mobile) or cookie (web). Requires reviews.write.
+ * Body: { ownerReplyBody: string | null }
+ * Google reviews are not updatable here (only `reviews` table).
+ */
+
 import type { ReviewUpdateResponse } from '@/features/reviews/dashboard/api/types';
 import { updateDashboardReview } from '@/features/reviews/dashboard/server/updateDashboardReview';
 import { validateUpdateReviewBody } from '@/features/reviews/dashboard/server/validateUpdateReviewBody';
-import { createSupabaseServerClient } from '@/libs/supabase/server';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
+import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
 import { NextResponse } from 'next/server';
 
 interface RouteContext {
@@ -23,8 +32,21 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    const supabase = await createSupabaseServerClient();
-    const resolved = await requireBusinessPermission(supabase, 'reviews.write');
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: auth.error,
+        } satisfies ReviewUpdateResponse,
+        { status: auth.status }
+      );
+    }
+
+    const resolved = await requireBusinessPermission(
+      auth.supabase,
+      'reviews.write'
+    );
 
     if (!resolved.ok) {
       return NextResponse.json(
@@ -56,7 +78,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     const updated = await updateDashboardReview(
-      supabase,
+      auth.supabase,
       resolved.businessId,
       reviewId,
       parsed.value

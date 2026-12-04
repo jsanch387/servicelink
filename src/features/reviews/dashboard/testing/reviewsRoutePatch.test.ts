@@ -2,19 +2,20 @@ import { PATCH } from '@/app/api/reviews/[id]/route';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
-  createSupabaseServerClientMock,
+  getAuthenticatedUserMock,
   requireBusinessPermissionMock,
   validateUpdateReviewBodyMock,
   updateDashboardReviewMock,
 } = vi.hoisted(() => ({
-  createSupabaseServerClientMock: vi.fn(),
+  getAuthenticatedUserMock: vi.fn(),
   requireBusinessPermissionMock: vi.fn(),
   validateUpdateReviewBodyMock: vi.fn(),
   updateDashboardReviewMock: vi.fn(),
 }));
 
-vi.mock('@/libs/supabase/server', () => ({
-  createSupabaseServerClient: createSupabaseServerClientMock,
+vi.mock('@/libs/api/getAuthenticatedUser', () => ({
+  getAuthenticatedUser: (...args: unknown[]) =>
+    getAuthenticatedUserMock(...args),
 }));
 
 vi.mock('@/features/team/server/requireBusinessPermission', () => ({
@@ -30,22 +31,53 @@ vi.mock('@/features/reviews/dashboard/server/updateDashboardReview', () => ({
   updateDashboardReview: updateDashboardReviewMock,
 }));
 
-function patchRequest(body: string): Request {
+const sessionClient = { kind: 'session' };
+
+function patchRequest(body: string, headers?: HeadersInit): Request {
   return new Request('http://localhost/api/reviews/rev-1', {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body,
   });
+}
+
+function signedIn(
+  supabase: object,
+  authMethod: 'cookie' | 'bearer' = 'cookie'
+) {
+  return {
+    user: { id: 'user-1' },
+    supabase,
+    authMethod,
+  };
 }
 
 describe('PATCH /api/reviews/[id]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    createSupabaseServerClientMock.mockResolvedValue({} as never);
+    getAuthenticatedUserMock.mockResolvedValue(signedIn(sessionClient));
     requireBusinessPermissionMock.mockResolvedValue({
       ok: true,
       businessId: 'biz-1',
     });
+  });
+
+  it('returns 401 from the session check', async () => {
+    getAuthenticatedUserMock.mockResolvedValue({
+      error: 'Authentication required',
+      status: 401,
+      code: 'UNAUTHORIZED',
+    });
+
+    const res = await PATCH(patchRequest('{}'), {
+      params: Promise.resolve({ id: 'rev-1' }),
+    });
+    const json = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe('Authentication required');
+    expect(requireBusinessPermissionMock).not.toHaveBeenCalled();
   });
 
   it('returns 400 for missing review id', async () => {
@@ -108,7 +140,7 @@ describe('PATCH /api/reviews/[id]', () => {
     expect(json).toEqual({ success: false, error: 'Review not found' });
   });
 
-  it('returns updated review on success', async () => {
+  it('passes the authenticated supabase client into updateDashboardReview', async () => {
     validateUpdateReviewBodyMock.mockReturnValue({
       ok: true,
       value: { ownerReplyBody: 'Thanks!' },
@@ -121,8 +153,14 @@ describe('PATCH /api/reviews/[id]', () => {
       },
     });
 
+    getAuthenticatedUserMock.mockResolvedValue(
+      signedIn(sessionClient, 'bearer')
+    );
+
     const res = await PATCH(
-      patchRequest(JSON.stringify({ ownerReplyBody: 'Thanks!' })),
+      patchRequest(JSON.stringify({ ownerReplyBody: 'Thanks!' }), {
+        Authorization: 'Bearer test-token',
+      }),
       { params: Promise.resolve({ id: 'rev-1' }) }
     );
     const json = await res.json();
@@ -130,5 +168,16 @@ describe('PATCH /api/reviews/[id]', () => {
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.review.id).toBe('rev-1');
+    expect(getAuthenticatedUserMock).toHaveBeenCalled();
+    expect(requireBusinessPermissionMock).toHaveBeenCalledWith(
+      sessionClient,
+      'reviews.write'
+    );
+    expect(updateDashboardReviewMock).toHaveBeenCalledWith(
+      sessionClient,
+      'biz-1',
+      'rev-1',
+      { ownerReplyBody: 'Thanks!' }
+    );
   });
 });

@@ -1,3 +1,10 @@
+/**
+ * GET/PATCH /api/reviews/settings
+ *
+ * Review-request destination (servicelink | google) for the current shop.
+ * Auth: Bearer (mobile) or cookie (web).
+ */
+
 import {
   getReviewRequestDestination,
   parseReviewRequestDestination,
@@ -5,13 +12,23 @@ import {
   type ReviewRequestDestination,
 } from '@/features/reviews/server/reviewRequestDestination';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
-import { createSupabaseServerClient } from '@/libs/supabase/server';
+import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const resolved = await requireBusinessPermission(supabase, 'reviews.read');
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        { success: false, error: auth.error, code: auth.code },
+        { status: auth.status }
+      );
+    }
+
+    const resolved = await requireBusinessPermission(
+      auth.supabase,
+      'reviews.read'
+    );
     if (!resolved.ok) {
       return NextResponse.json(
         { success: false, error: resolved.error },
@@ -42,8 +59,18 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const resolved = await requireBusinessPermission(supabase, 'reviews.write');
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        { success: false, error: auth.error, code: auth.code },
+        { status: auth.status }
+      );
+    }
+
+    const resolved = await requireBusinessPermission(
+      auth.supabase,
+      'reviews.write'
+    );
     if (!resolved.ok) {
       return NextResponse.json(
         { success: false, error: resolved.error },

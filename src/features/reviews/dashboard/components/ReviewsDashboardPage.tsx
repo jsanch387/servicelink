@@ -97,6 +97,8 @@ export const ReviewsDashboardPage: React.FC<ReviewsDashboardPageProps> = ({
   }, [reviewReloadNonce, reloadReviews]);
 
   const hasAnyReviews = reviews.length > 0;
+  /** Summary is ServiceLink-only — hide 0.0 when the inbox is Google-only. */
+  const showServiceLinkSummary = summary.reviewCount > 0;
   const needsReplyCount = useMemo(
     () => countReviewsNeedingReply(reviews),
     [reviews]
@@ -108,19 +110,22 @@ export const ReviewsDashboardPage: React.FC<ReviewsDashboardPageProps> = ({
     <ReviewsDashboardShell>
       <ReviewsDashboardHeader />
 
-      <div className="mb-6 max-w-md">
-        {showLoadingSkeleton ? (
-          <div
-            className="h-40 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.02]"
-            aria-hidden
-          />
-        ) : loadStatus !== 'error' ? (
-          <ReviewsSummaryCard
-            summary={summary}
-            bookingFlowLocale={bookingFlowLocale}
-          />
-        ) : null}
-      </div>
+      {showLoadingSkeleton ||
+      (loadStatus !== 'error' && showServiceLinkSummary) ? (
+        <div className="mb-6 max-w-md">
+          {showLoadingSkeleton ? (
+            <div
+              className="h-40 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.02]"
+              aria-hidden
+            />
+          ) : (
+            <ReviewsSummaryCard
+              summary={summary}
+              bookingFlowLocale={bookingFlowLocale}
+            />
+          )}
+        </div>
+      ) : null}
 
       {showLoadingSkeleton ? (
         <ReviewsDashboardSkeleton />

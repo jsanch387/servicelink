@@ -226,6 +226,7 @@ Outbound SMS also respects:
 | `POST` | `/api/assistant/skip`         | Log skips (Pro; no UI)                          |
 | `POST` | `/api/assistant/review-links` | Mint URLs (Pro; Send also mints)                |
 | `POST` | `/api/assistant/chat`         | Ask stream + tools (Pro) — [CHAT.md](./CHAT.md) |
+| `POST` | `/api/assistant/welcome-seen` | Mark first-run welcome dismissed (per user)     |
 
 Client paths: `features/assistant/constants/assistantApiPaths.ts` (keep in sync with `ROUTES`).
 
