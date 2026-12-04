@@ -2,6 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createReviewInviteIfEligible } from '../server/createReviewInviteIfEligible';
 import * as ensureInvite from '../server/ensureReviewInviteRecordIfEligible';
 
+const { tryResolveGoogleReviewRequestUrlMock } = vi.hoisted(() => ({
+  tryResolveGoogleReviewRequestUrlMock: vi.fn(),
+}));
+
+vi.mock('../server/resolveReviewRequestForBusiness', () => ({
+  tryResolveGoogleReviewRequestUrl: tryResolveGoogleReviewRequestUrlMock,
+}));
+
 vi.mock('@/features/email/review-invite/sendReviewInviteEmail', () => ({
   sendReviewInviteEmail: vi
     .fn()
@@ -113,6 +121,8 @@ describe('createReviewInviteIfEligible', () => {
     });
     sendAndRecordSmsMock.mockReset();
     sendAndRecordSmsMock.mockResolvedValue({ sent: true, messageId: 'sms-1' });
+    tryResolveGoogleReviewRequestUrlMock.mockReset();
+    tryResolveGoogleReviewRequestUrlMock.mockResolvedValue(null);
   });
 
   it('skips when there is no phone and no email (no contact method)', async () => {
@@ -236,6 +246,40 @@ describe('createReviewInviteIfEligible', () => {
         'jane@example.com',
         expect.objectContaining({
           publicReviewUrl: expect.stringContaining('/review/reused-token'),
+        })
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('emails a Google review URL without minting an invite', async () => {
+    tryResolveGoogleReviewRequestUrlMock.mockResolvedValue(
+      'https://search.google.com/local/writereview?placeid=abc'
+    );
+    const spy = vi.spyOn(ensureInvite, 'ensureReviewInviteRecordIfEligible');
+
+    try {
+      const result = await createReviewInviteIfEligible(mockSupabase({}), {
+        ...baseBooking(),
+        customer_phone: '5807545207',
+      });
+
+      expect(result).toEqual({
+        ok: true,
+        skipped: false,
+        sent: true,
+        channel: 'email',
+        inviteId: '',
+        sms: { sent: false, messageId: null, reason: 'not_configured' },
+        email: { sent: true, messageId: 'email-1', reason: null },
+      });
+      expect(spy).not.toHaveBeenCalled();
+      expect(sendReviewInviteEmail).toHaveBeenCalledWith(
+        'jane@example.com',
+        expect.objectContaining({
+          publicReviewUrl:
+            'https://search.google.com/local/writereview?placeid=abc',
         })
       );
     } finally {

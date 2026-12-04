@@ -69,6 +69,8 @@ export const ROUTES = {
   // Dashboard routes
   DASHBOARD: {
     MAIN: '/dashboard',
+    /** Owner assistant: daily brief, suggested messages, and the activity log. */
+    ASSISTANT: '/dashboard/assistant',
     /** Former teammate starts owner onboarding. */
     CREATE_OWN_SHOP: '/dashboard?createShop=1',
     BUSINESS_PROFILE: '/dashboard/business-profile',
@@ -94,6 +96,8 @@ export const ROUTES = {
     /** Owner multi-job create appointment wizard. */
     BOOKINGS_NEW: '/dashboard/bookings/new',
     REVIEWS: '/dashboard/reviews',
+    /** Owner: Google connect, review request destination, and related config. */
+    REVIEWS_SETTINGS: '/dashboard/reviews/settings',
     /** Single review (owner dashboard). Pass UUID from your data layer. */
     REVIEW_DETAIL: (reviewId: string) =>
       `/dashboard/reviews/${encodeURIComponent(reviewId.trim())}`,
@@ -170,6 +174,8 @@ export const API_ROUTES = {
   ONBOARDING_V3_FINISH: '/api/onboarding-v3/finish',
   /** Owner closed the get-the-app pitch. */
   MARK_APP_PITCH_DISMISSED: '/api/profile/mark-app-pitch-dismissed',
+  /** User skipped or finished the Assistant welcome modal. */
+  ASSISTANT_WELCOME_SEEN: '/api/assistant/welcome-seen',
   /** Live booking-link availability check. */
   BUSINESS_SLUG_CHECK: '/api/business-profile/slug/check',
   /** Authenticated: Stripe Checkout session URL for Pro (web upgrade / billing). */
@@ -217,6 +223,25 @@ export const API_ROUTES = {
     `/api/customers/${encodeURIComponent(customerId.trim())}/vehicles`,
   customerVehicle: (customerId: string, vehicleId: string) =>
     `/api/customers/${encodeURIComponent(customerId.trim())}/vehicles/${encodeURIComponent(vehicleId.trim())}`,
+  /**
+   * Owner/manager: Assistant action items for today (reviews + check-ins).
+   * Auth: Bearer (mobile) or cookie (web). Requires customers.read.
+   */
+  ASSISTANT_TODAY: '/api/assistant/today',
+  /** Owner/manager: monthly Assistant text usage (beta cap). */
+  ASSISTANT_USAGE: '/api/assistant/usage',
+  /** Owner/manager: log Skip decisions (no SMS). Requires customers.write. */
+  ASSISTANT_SKIP: '/api/assistant/skip',
+  /**
+   * Owner/manager: accept Send — reserves quota + logs `sent` (SMS later).
+   * Requires customers.write.
+   */
+  ASSISTANT_SEND: '/api/assistant/send',
+  /**
+   * Owner/manager: mint unique review invite URLs for Prepare drafts.
+   * Requires customers.read.
+   */
+  ASSISTANT_REVIEW_LINKS: '/api/assistant/review-links',
   /** Shop bookings list (owner or active member). */
   AVAILABILITY_BOOKINGS: '/api/availability/bookings',
   /** Owner + active teammates who can be assigned to a booking. */
@@ -342,6 +367,10 @@ export const API_ROUTES = {
   REVIEWS_GOOGLE_SYNC: '/api/reviews/google/sync',
   /** Owner: import Google reviews for the connected listing. */
   REVIEWS_GOOGLE_PULL: '/api/reviews/google/pull',
+  /** Owner: disconnect Google and clear imported Google reviews. */
+  REVIEWS_GOOGLE_DISCONNECT: '/api/reviews/google/disconnect',
+  /** Owner: review request destination (ServiceLink vs Google). */
+  REVIEWS_SETTINGS: '/api/reviews/settings',
   /** Vercel Cron: unanswered quote requests in the 3-day follow-up window. */
   INTERNAL_CRON_QUOTE_REQUEST_FOLLOW_UPS:
     '/api/internal/cron/quote-request-follow-ups',

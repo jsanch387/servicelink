@@ -163,6 +163,22 @@ export async function handleWorkFinishedAction(opts: {
     );
   }
 
+  if (updated) {
+    // Stop the visit clock once (Done and Skip). Do not overwrite if already set.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: finishedAtError } = await (admin as any)
+      .from('bookings')
+      .update({ job_finished_at: new Date().toISOString() })
+      .eq('id', booking.id)
+      .is('job_finished_at', null);
+    if (finishedAtError) {
+      console.error(
+        '[work_finished] job_finished_at stamp failed',
+        finishedAtError
+      );
+    }
+  }
+
   if (!updated) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: latest } = await (auth.supabase as any)

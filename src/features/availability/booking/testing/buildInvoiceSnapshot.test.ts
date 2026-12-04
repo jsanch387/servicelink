@@ -97,6 +97,47 @@ describe('buildInvoiceSnapshot', () => {
     expect(snapshot.reviewUrl).toContain('/review/review-token-abc');
   });
 
+  it('prefers an explicit reviewUrl over reviewRawToken', () => {
+    const snapshot = buildInvoiceSnapshot({
+      business: {
+        id: 'biz-1',
+        name: 'Black Label Detail',
+        businessSlug: 'black-label-detail',
+      },
+      booking: {
+        id: 'booking-1',
+        service_name: 'Full Interior Detail',
+        scheduled_date: '2026-03-01',
+        start_time: '10:00:00',
+        customer_name: 'Jane',
+        customer_email: 'jane@example.com',
+        customer_phone: null,
+        service_price_cents: 12000,
+        addon_details: [],
+      },
+      sessionFees: [],
+      amountDue: {
+        serviceCents: 12000,
+        addonCents: 0,
+        sessionFeeCents: 0,
+        subtotalCents: 12000,
+        discountCents: 0,
+        adjustedTotalCents: 12000,
+        paidOnlineCents: 0,
+        sessionPayCents: 12000,
+        amountDueCents: 0,
+        taxCents: 0,
+        taxRateBps: 0,
+      },
+      reviewRawToken: 'ignored-token',
+      reviewUrl: 'https://search.google.com/local/writereview?placeid=abc',
+    });
+
+    expect(snapshot.reviewUrl).toBe(
+      'https://search.google.com/local/writereview?placeid=abc'
+    );
+  });
+
   it('includes a sale/promo discount line after charges', () => {
     const snapshot = buildInvoiceSnapshot({
       business: {

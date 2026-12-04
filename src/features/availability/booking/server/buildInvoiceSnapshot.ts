@@ -130,6 +130,12 @@ interface BuildInvoiceSnapshotInput {
    * not a fee line, and not taxed. Omitted or 0 when there is no tip.
    */
   tipCents?: number;
+  /**
+   * Absolute review URL (ServiceLink or Google). Prefer this when the ask-time
+   * resolver already produced a full URL. When omitted, `reviewRawToken` builds
+   * a ServiceLink `/review/{token}` URL.
+   */
+  reviewUrl?: string | null;
   reviewRawToken?: string | null;
   coveredByMembership?: boolean;
 }
@@ -302,9 +308,12 @@ export function buildInvoiceSnapshot(
     0,
     input.amountDue.adjustedTotalCents - sessionDiscountCents
   );
-  const reviewUrl = input.reviewRawToken
-    ? `${getAppBaseUrl()}${getPublicReviewPath(input.reviewRawToken)}`
-    : null;
+  const explicitReviewUrl = input.reviewUrl?.trim() || '';
+  const reviewUrl = explicitReviewUrl
+    ? explicitReviewUrl
+    : input.reviewRawToken
+      ? `${getAppBaseUrl()}${getPublicReviewPath(input.reviewRawToken)}`
+      : null;
   const profileUrl = resolveBusinessProfileUrl({
     businessLink: input.business.businessLink,
     businessSlug: input.business.businessSlug,

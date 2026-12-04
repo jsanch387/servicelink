@@ -6,6 +6,7 @@ import { useSignOutAndRedirect } from '@/features/auth';
 import {
   AdjustmentsHorizontalIcon,
   ArrowRightStartOnRectangleIcon,
+  QuestionMarkCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   XMarkIcon,
@@ -28,6 +29,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   showMembershipsNav = false,
   showTeamNav = false,
   showInvoicesNav = false,
+  showAssistantNav = false,
   collapsed = false,
   onToggleCollapsed,
 }) => {
@@ -39,10 +41,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     showMembershipsNav,
     showTeamNav,
     showInvoicesNav,
+    showAssistantNav,
     can: access.can,
   });
   const showSettings = hasShopAccess && access.can('team.manage');
   const settingsActive = pathname === ROUTES.DASHBOARD.SETTINGS;
+  const supportActive = pathname === ROUTES.DASHBOARD.CONTACT;
 
   return (
     <>
@@ -134,6 +138,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   isActive={isDashboardNavItemActive(pathname, entry.item)}
                   collapsed={collapsed}
                   onNavigate={() => setOpen(false)}
+                  badge={entry.item.badge}
                 />
               )
             )}
@@ -153,7 +158,16 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 collapsed={collapsed}
                 onNavigate={() => setOpen(false)}
               />
-            ) : (
+            ) : null}
+            <DashboardSidebarNavItem
+              name="Help"
+              href={ROUTES.DASHBOARD.CONTACT}
+              icon={QuestionMarkCircleIcon}
+              isActive={supportActive}
+              collapsed={collapsed}
+              onNavigate={() => setOpen(false)}
+            />
+            {!showSettings ? (
               <DashboardSidebarNavItem
                 name={signingOut ? 'Logging out…' : 'Log out'}
                 icon={ArrowRightStartOnRectangleIcon}
@@ -164,7 +178,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   void signOutAndRedirect();
                 }}
               />
-            )}
+            ) : null}
           </div>
         </div>
       </aside>

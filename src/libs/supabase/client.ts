@@ -60,6 +60,8 @@ export type Database = {
           payment_failed_email_sent_at: string | null;
           pro_welcome_email_sent_at: string | null;
           profile_welcome_modal_seen: boolean;
+          /** True after Skip / Get started on the Assistant welcome modal. */
+          assistant_welcome_seen: boolean;
           /** Live Stripe plan while access is granted: `pro` or `team`. */
           subscription_plan: string | null;
         };
@@ -87,6 +89,7 @@ export type Database = {
           payment_failed_email_sent_at?: string | null;
           pro_welcome_email_sent_at?: string | null;
           profile_welcome_modal_seen?: boolean;
+          assistant_welcome_seen?: boolean;
           subscription_plan?: string | null;
         };
         Update: {
@@ -113,6 +116,7 @@ export type Database = {
           payment_failed_email_sent_at?: string | null;
           pro_welcome_email_sent_at?: string | null;
           profile_welcome_modal_seen?: boolean;
+          assistant_welcome_seen?: boolean;
           subscription_plan?: string | null;
         };
         Relationships: [];
@@ -229,6 +233,8 @@ export type Database = {
           /** When true and text is set, customers must agree before booking. */
           booking_policy_enabled: boolean;
           booking_policy_text: string | null;
+          /** Where review requests send customers: servicelink or google. */
+          review_request_destination: 'servicelink' | 'google';
           /** True when this shop used Team before the Team price existed. */
           team_included: boolean;
         };
@@ -275,6 +281,7 @@ export type Database = {
           public_booking_default_locale?: string;
           booking_policy_enabled?: boolean;
           booking_policy_text?: string | null;
+          review_request_destination?: 'servicelink' | 'google';
           team_included?: boolean;
         };
         Update: {
@@ -320,6 +327,7 @@ export type Database = {
           public_booking_default_locale?: string;
           booking_policy_enabled?: boolean;
           booking_policy_text?: string | null;
+          review_request_destination?: 'servicelink' | 'google';
           team_included?: boolean;
         };
       };

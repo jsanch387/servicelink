@@ -38,7 +38,10 @@ export const useToastStore = create<ToastState>()((set, get) => ({
       message: toast.message,
       durationMs: toast.durationMs,
     };
-    const existing = get().toasts.filter(t => t.id !== id);
+    // Replace same type+message so rapid repeats (e.g. over-select) stay one toast.
+    const existing = get().toasts.filter(
+      t => t.id !== id && !(t.type === next.type && t.message === next.message)
+    );
     set({ toasts: [...existing, next].slice(-MAX_TOASTS) });
     return id;
   },

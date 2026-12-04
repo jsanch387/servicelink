@@ -17,9 +17,10 @@ import { CalendarDayView } from './CalendarDayView';
 import { CalendarListView } from './CalendarListView';
 import { CalendarMonthView } from './CalendarMonthView';
 import {
+  CalendarCardSkeleton,
   CalendarListSkeleton,
-  CalendarRangeSkeleton,
 } from './CalendarSkeletons';
+import { CalendarStatusLegend } from './CalendarStatusLegend';
 import { CalendarToolbar } from './CalendarToolbar';
 import { CalendarWeekView } from './CalendarWeekView';
 import {
@@ -176,47 +177,59 @@ export function BookingsCalendar({
             onPageChange={onListPageChange}
           />
         )
+      ) : isLoading ? (
+        <div className="space-y-3">
+          <CalendarCardSkeleton />
+          <CalendarStatusLegend />
+        </div>
       ) : (
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-3.5 backdrop-blur-md sm:p-5">
-          <CalendarToolbar
-            title={title}
-            range={range}
-            isToday={isCursorOnToday(cursor, range, todayKey)}
-            onRangeChange={handleRangeChange}
-            onPrev={() =>
-              setCursor(current => shiftCalendarCursor(current, range, -1))
-            }
-            onNext={() =>
-              setCursor(current => shiftCalendarCursor(current, range, 1))
-            }
-            onToday={() => setCursor(todayKey)}
-          />
-          <div className="mt-4 sm:mt-5">
-            {isLoading ? (
-              <CalendarRangeSkeleton />
-            ) : range === 'day' ? (
-              <CalendarDayView
-                dateKey={cursor}
-                events={visibleEvents}
-                onSelectEvent={handleSelectEvent}
+        <div className="space-y-3">
+          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
+            <div className="px-3 pt-3.5 sm:px-4 sm:pt-4">
+              <CalendarToolbar
+                title={title}
+                range={range}
+                isToday={isCursorOnToday(cursor, range, todayKey)}
+                onRangeChange={handleRangeChange}
+                onPrev={() =>
+                  setCursor(current => shiftCalendarCursor(current, range, -1))
+                }
+                onNext={() =>
+                  setCursor(current => shiftCalendarCursor(current, range, 1))
+                }
+                onToday={() => setCursor(todayKey)}
               />
-            ) : range === 'week' ? (
-              <CalendarWeekView
-                weekKeys={weekKeys(cursor)}
-                events={visibleEvents}
-                onSelectDay={handleSelectDay}
-                onSelectEvent={handleSelectEvent}
-              />
-            ) : (
-              <CalendarMonthView
-                monthKey={cursor}
-                gridKeys={monthGridKeys(cursor)}
-                events={visibleEvents}
-                onSelectDay={handleSelectDay}
-                onSelectEvent={handleSelectEvent}
-              />
-            )}
+            </div>
+            <div className="mt-3 sm:mt-4">
+              {range === 'day' ? (
+                <div className="px-3 pb-3.5 sm:px-4 sm:pb-4">
+                  <CalendarDayView
+                    dateKey={cursor}
+                    events={visibleEvents}
+                    onSelectEvent={handleSelectEvent}
+                  />
+                </div>
+              ) : range === 'week' ? (
+                <div className="px-3 pb-3.5 sm:px-4 sm:pb-4">
+                  <CalendarWeekView
+                    weekKeys={weekKeys(cursor)}
+                    events={visibleEvents}
+                    onSelectDay={handleSelectDay}
+                    onSelectEvent={handleSelectEvent}
+                  />
+                </div>
+              ) : (
+                <CalendarMonthView
+                  monthKey={cursor}
+                  gridKeys={monthGridKeys(cursor)}
+                  events={visibleEvents}
+                  onSelectDay={handleSelectDay}
+                  onSelectEvent={handleSelectEvent}
+                />
+              )}
+            </div>
           </div>
+          <CalendarStatusLegend />
         </div>
       )}
     </div>

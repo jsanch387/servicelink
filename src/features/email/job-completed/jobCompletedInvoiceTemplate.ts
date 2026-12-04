@@ -380,7 +380,7 @@ function buildReviewBlock(payload: JobCompletedInvoiceEmailPayload): string {
 
   return `
     ${serviceLinkEmailSection('Enjoyed your visit?', copyRow, { isFirst: false })}
-    ${serviceLinkEmailCta(reviewUrl, 'Leave a review')}
+    ${serviceLinkEmailCta(reviewUrl, 'Leave a review', { fullWidth: true })}
   `.trim();
 }
 
@@ -471,7 +471,9 @@ export function buildJobCompletedInvoiceEmailHtml(
 
   const bodyHtml = [
     ...sectionParts,
-    serviceLinkEmailCta(payload.invoiceUrl, 'View receipt'),
+    serviceLinkEmailCta(payload.invoiceUrl, 'View receipt', {
+      fullWidth: true,
+    }),
     buildReviewBlock(payload),
     serviceLinkEmailFootnote(
       'This link is personal to you. If you did not receive this service, you can ignore this email.'

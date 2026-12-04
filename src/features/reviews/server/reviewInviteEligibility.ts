@@ -1,7 +1,14 @@
 import { normalizedCustomerRecipientEmail } from '@/features/email/utils/normalizedCustomerRecipientEmail';
+import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  getReviewRequestDestination,
+  type ReviewRequestDestination,
+} from './reviewRequestDestination';
 
 export type ReviewInviteEligibilityContext = {
+  destination: ReviewRequestDestination;
+  googleConnected: boolean;
   reviewedCustomerIds: Set<string>;
   pendingInviteCustomerIds: Set<string>;
   bookingIdsWithInvite: Set<string>;
@@ -14,6 +21,16 @@ export type BookingForReviewInviteEligibility = {
   customer_phone?: string | null;
 };
 
+function hasReachableChannel(
+  booking: BookingForReviewInviteEligibility
+): boolean {
+  const hasEmail = Boolean(
+    normalizedCustomerRecipientEmail(booking.customer_email ?? '')
+  );
+  const hasPhone = Boolean(booking.customer_phone?.trim());
+  return hasEmail || hasPhone;
+}
+
 export function willSendReviewInviteOnBookingComplete(
   booking: BookingForReviewInviteEligibility,
   context: ReviewInviteEligibilityContext
@@ -22,15 +39,18 @@ export function willSendReviewInviteOnBookingComplete(
   if (!bookingId) return false;
 
   // The invite is delivered SMS-first with an email fallback, so any reachable
-  // channel (phone or email) makes the customer eligible.
-  const hasEmail = Boolean(
-    normalizedCustomerRecipientEmail(booking.customer_email ?? '')
-  );
-  const hasPhone = Boolean(booking.customer_phone?.trim());
-  if (!hasEmail && !hasPhone) return false;
+  // channel (phone or email) makes the customer eligible. Receipt CTA still
+  // needs a contact method for the job-complete notification path.
+  if (!hasReachableChannel(booking)) return false;
 
   const customerId = booking.customer_id?.trim() ?? '';
   if (!customerId) return false;
+
+  // Google destination: ask when still connected. ServiceLink invite/review
+  // state does not apply — Google asks never mint review_invites.
+  if (context.destination === 'google') {
+    return context.googleConnected;
+  }
 
   if (context.bookingIdsWithInvite.has(bookingId)) return false;
   if (context.reviewedCustomerIds.has(customerId)) return false;
@@ -44,6 +64,9 @@ export function customerAlreadyReviewedForBooking(
   booking: Pick<BookingForReviewInviteEligibility, 'customer_id'>,
   context: ReviewInviteEligibilityContext
 ): boolean {
+  // Google asks land on Google, not ServiceLink reviews.
+  if (context.destination === 'google') return false;
+
   const customerId = booking.customer_id?.trim() ?? '';
   if (!customerId) return false;
   return context.reviewedCustomerIds.has(customerId);
@@ -66,6 +89,24 @@ export async function loadReviewInviteEligibilityContext(
   const reviewedCustomerIds = new Set<string>();
   const pendingInviteCustomerIds = new Set<string>();
   const bookingIdsWithInvite = new Set<string>();
+
+  const admin = createSupabaseAdminClient();
+  const [preference, connectionResult] = await Promise.all([
+    getReviewRequestDestination(businessId),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (admin as any)
+      .from('google_business_connections')
+      .select('id')
+      .eq('business_id', businessId)
+      .maybeSingle(),
+  ]);
+
+  const destination: ReviewRequestDestination = preference.ok
+    ? preference.destination
+    : 'servicelink';
+  const googleConnected = Boolean(
+    !connectionResult.error && connectionResult.data?.id
+  );
 
   if (customerIds.length > 0) {
     const { data: reviewRows, error: reviewError } = await supabase
@@ -113,6 +154,8 @@ export async function loadReviewInviteEligibilityContext(
   }
 
   return {
+    destination,
+    googleConnected,
     reviewedCustomerIds,
     pendingInviteCustomerIds,
     bookingIdsWithInvite,

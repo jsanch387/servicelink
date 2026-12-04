@@ -9,6 +9,9 @@ const RANGES: { id: CalendarRange; label: string }[] = [
   { id: 'month', label: 'Month' },
 ];
 
+const navButtonClassName =
+  'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-white/12 bg-white/[0.04] text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white sm:h-9 sm:w-9';
+
 interface CalendarToolbarProps {
   title: string;
   range: CalendarRange;
@@ -29,48 +32,49 @@ export function CalendarToolbar({
   onToday,
 }: CalendarToolbarProps) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-y-3">
-      <button
-        type="button"
-        onClick={onToday}
-        disabled={isToday}
-        className={`col-start-3 row-start-1 h-8 justify-self-end rounded-full px-3 text-xs font-bold sm:col-start-1 sm:h-9 sm:justify-self-start sm:px-3.5 ${
-          isToday
-            ? 'cursor-not-allowed text-zinc-500'
-            : 'cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white'
-        }`}
-      >
-        Today
-      </button>
-
-      <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
         <button
           type="button"
-          onClick={onPrev}
-          aria-label="Previous"
-          title="Previous"
-          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white"
+          onClick={onToday}
+          disabled={isToday}
+          className={`h-8 shrink-0 rounded-[10px] border px-3 text-xs font-semibold transition-colors sm:h-9 sm:px-3.5 ${
+            isToday
+              ? 'cursor-not-allowed border-white/8 bg-transparent text-zinc-500'
+              : 'cursor-pointer border-white/12 bg-white/[0.04] text-zinc-200 hover:border-white/20 hover:bg-white/[0.08] hover:text-white'
+          }`}
         >
-          <ChevronLeftIcon className="h-4 w-4" />
+          Today
         </button>
-        <h2 className="min-w-0 truncate px-1 text-lg font-bold tracking-tight text-white sm:text-xl">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onPrev}
+            aria-label="Previous"
+            title="Previous"
+            className={navButtonClassName}
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onNext}
+            aria-label="Next"
+            title="Next"
+            className={navButtonClassName}
+          >
+            <ChevronRightIcon className="h-4 w-4" />
+          </button>
+        </div>
+        <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-white sm:text-lg">
           {title}
         </h2>
-        <button
-          type="button"
-          onClick={onNext}
-          aria-label="Next"
-          title="Next"
-          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          <ChevronRightIcon className="h-4 w-4" />
-        </button>
       </div>
 
       <div
         role="tablist"
         aria-label="Calendar range"
-        className="col-span-3 row-start-2 flex h-9 w-full items-center rounded-lg border border-white/12 bg-white/[0.07] p-0.5 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:w-auto sm:justify-self-end"
+        className="flex h-9 w-full items-center rounded-[10px] border border-white/12 bg-white/[0.06] p-0.5 sm:w-auto"
       >
         {RANGES.map(option => {
           const selected = range === option.id;
@@ -81,7 +85,7 @@ export function CalendarToolbar({
               role="tab"
               aria-selected={selected}
               onClick={() => onRangeChange(option.id)}
-              className={`h-8 min-w-0 flex-1 cursor-pointer rounded-md px-3.5 text-xs font-bold sm:min-w-[3.75rem] sm:flex-none ${
+              className={`h-8 min-w-0 flex-1 cursor-pointer rounded-[8px] px-3.5 text-xs font-semibold sm:min-w-[3.75rem] sm:flex-none ${
                 selected
                   ? 'bg-white text-black'
                   : 'text-zinc-400 hover:text-white'

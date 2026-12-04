@@ -57,6 +57,9 @@ describe('buildJobCompletedInvoiceEmailHtml', () => {
     expect(html).toContain('Leave a review');
     expect(html).toContain('https://example.com/review/tok');
     expect(html).toContain('Enjoyed your visit?');
+    expect(html).toMatch(
+      /width="100%"[\s\S]*View receipt[\s\S]*width="100%"[\s\S]*Leave a review/
+    );
   });
 
   it('omits review CTA when not eligible', () => {

@@ -5,11 +5,11 @@ import { usePathname } from 'next/navigation';
 import React, { useEffect } from 'react';
 
 import { IconButton } from '@/components/shared';
-import { SupportWidget } from '@/features/contact/components/SupportWidget';
 import {
   DashboardAccessProvider,
   NO_DASHBOARD_ACCESS,
 } from '../context/DashboardAccessContext';
+import { isOwnerEmailAllowedForAssistantRollout } from '@/features/assistant/config/assistantRolloutAllowlist';
 import { isOwnerEmailAllowedForInvoicesRollout } from '@/features/invoices/config/invoicesRolloutAllowlist';
 import { isOwnerEmailAllowedForTeamRollout } from '@/features/team/config/teamRolloutAllowlist';
 import { useDashboardSidebarCollapsed } from '../hooks/useDashboardSidebarCollapsed';
@@ -68,6 +68,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           showMembershipsNav={showMembershipsNav}
           showTeamNav={isOwnerEmailAllowedForTeamRollout(accountEmail)}
           showInvoicesNav={isOwnerEmailAllowedForInvoicesRollout(accountEmail)}
+          showAssistantNav={isOwnerEmailAllowedForAssistantRollout(
+            accountEmail
+          )}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed(current => !current)}
         />
@@ -94,9 +97,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
         </div>
-        {accountEmail ? (
-          <SupportWidget variant="inApp" accountEmail={accountEmail} />
-        ) : null}
       </div>
     </DashboardAccessProvider>
   );
