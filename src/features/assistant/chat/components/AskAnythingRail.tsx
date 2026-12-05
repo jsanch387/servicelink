@@ -74,6 +74,10 @@ export function AskAnythingRail({
 
   const { messages, sendMessage, status, error, clearError } = useChat({
     transport,
+    onFinish: () => {
+      // Match server: meter only after a successful completed reply.
+      setChatUsage(bumpChatUsage);
+    },
   });
 
   const busy = status === 'submitted' || status === 'streaming';
@@ -113,7 +117,6 @@ export function AskAnythingRail({
     if (!trimmed || busy) return;
     clearError();
     setDraft('');
-    setChatUsage(bumpChatUsage);
     await sendMessage({ text: trimmed });
   }
 

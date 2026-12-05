@@ -67,12 +67,6 @@ export function MorningMoment({
     open: peopleByKind[group.kind],
   })).filter(group => group.open.length > 0);
 
-  const thingCount = openGroups.length;
-  const subtitle =
-    thingCount === 0
-      ? 'Nothing needs a yes from you right now.'
-      : `${thingCount === 1 ? 'One thing needs' : `${numberWord(thingCount)} things need`} a yes from you. Nothing sends without it.`;
-
   return (
     <div className="grid w-full gap-10 lg:-my-10 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-0">
       <div
@@ -87,12 +81,12 @@ export function MorningMoment({
           />
         ) : null}
 
-        <header>
+        <header className="flex flex-col gap-1">
           <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Assistant
           </h2>
-          <p className="mt-2 max-w-xl text-sm text-white/60 sm:text-base">
-            {subtitle}
+          <p className="max-w-xl text-sm leading-snug text-white/60 sm:text-base">
+            Here to help with your shop. Nothing sends without your okay.
           </p>
         </header>
 
@@ -210,23 +204,6 @@ export function MorningMoment({
       </aside>
     </div>
   );
-}
-
-function numberWord(count: number): string {
-  const words = [
-    'Zero',
-    'One',
-    'Two',
-    'Three',
-    'Four',
-    'Five',
-    'Six',
-    'Seven',
-    'Eight',
-    'Nine',
-    'Ten',
-  ];
-  return words[count] ?? String(count);
 }
 
 export function SentMoment({

@@ -177,8 +177,8 @@ export async function getAssistantChatUsage(
 }
 
 /**
- * Reserve one Ask chat turn for this month. Returns updated usage, or
- * `limit_reached` when the shop is already at the beta cap.
+ * Charge one Ask chat turn for this month (call after a successful reply).
+ * Returns updated usage, or `limit_reached` when the shop is already at the beta cap.
  */
 export async function reserveAssistantChatTurn(
   admin: SupabaseClient,
@@ -225,7 +225,7 @@ export async function reserveAssistantChatTurn(
   };
 }
 
-/** Best-effort rollback if the model call fails after a turn was reserved. */
+/** Best-effort decrement helper (not used by the charge-on-success Ask path). */
 export async function releaseAssistantChatTurn(
   admin: SupabaseClient,
   businessId: string,

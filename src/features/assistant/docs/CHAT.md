@@ -49,22 +49,24 @@ Owner asks (composer or suggestion chip)
   → customers.read → businessId from session (never from the prompt)
   → Pro check (403 pro_required if free)
   → OPENAI_API_KEY present
-  → kill switch → burst rate limit → reserve 1 chat turn
+  → kill switch → burst rate limit → check monthly remaining (no charge yet)
   → LLM + tool loop (AI SDK, gpt-4o-mini by default)
       → only registered read tools
       → each tool scoped to that businessId
   → stream UI message reply
+  → on stream **completed**: charge +1 Ask turn (failed / aborted asks do not count)
 ```
 
 The model does **not** run SQL and does **not** pick a `businessId`.
 
 **Example:** “How can I improve my service menu?”
 
-1. Auth → Pro → reserve turn
+1. Auth → Pro → remaining check
 2. Model calls `getServiceMenu`
 3. Replies with current services + concrete suggestions
+4. Stream completes → meter +1
 
-One owner send = **one turn**, even if the model chains several tools.
+One successful owner send = **one turn**, even if the model chains several tools.
 
 ---
 

@@ -248,6 +248,18 @@ describe('Assistant sample day', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Sent').length).toBeGreaterThan(0);
     });
+
+    await user.click(screen.getByRole('button', { name: 'Assistant' }));
+
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
+    expect(screen.getAllByText('Check-in sent').length).toBeGreaterThan(1);
+    expect(screen.getByText('Marco Diaz')).toBeTruthy();
+    expect(screen.getByText('Elena Cruz')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: /These customers haven’t booked in a while/,
+      })
+    ).toBeNull();
   });
 
   it('returns to the morning list from the prepare screen', async () => {

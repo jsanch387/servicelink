@@ -1,8 +1,6 @@
 import { ASSISTANT_BETA_CHAT_TURN_LIMIT } from '@/features/assistant/constants/assistantBetaLimits';
 import {
   getAssistantChatUsage,
-  releaseAssistantChatTurn,
-  reserveAssistantChatTurn,
   type AssistantChatUsage,
 } from '@/features/assistant/server/assistantUsageMonth';
 import { assertAssistantChatRateLimits } from '@/server/rateLimit/assistantChatRateLimit';
@@ -73,15 +71,14 @@ export function assistantChatRateLimitResponse(
 }
 
 /**
- * Kill switch → short burst rate limit → monthly turn reserve.
- * On success, caller must stream the reply; on hard failure after reserve,
- * call `releaseReservedChatTurn`.
+ * Kill switch → short burst rate limit → monthly remaining check.
+ * Does **not** increment usage — charge only after a successful stream.
  */
 export async function assertAssistantChatAllowed(input: {
   businessId: string;
   request: Request;
 }): Promise<
-  | { ok: true; usage: AssistantChatUsage; release: () => Promise<void> }
+  | { ok: true; usage: AssistantChatUsage }
   | { ok: false; response: NextResponse }
 > {
   if (isAssistantChatDisabled()) {
@@ -99,22 +96,18 @@ export async function assertAssistantChatAllowed(input: {
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const reserved = await reserveAssistantChatTurn(admin, input.businessId);
-  if (!reserved.ok) {
+  const usage = await getAssistantChatUsage(
+    createSupabaseAdminClient(),
+    input.businessId
+  );
+  if (usage.remaining <= 0) {
     return {
       ok: false,
-      response: assistantChatLimitResponse(reserved.usage),
+      response: assistantChatLimitResponse(usage),
     };
   }
 
-  return {
-    ok: true,
-    usage: reserved.usage,
-    release: async () => {
-      await releaseAssistantChatTurn(admin, input.businessId);
-    },
-  };
+  return { ok: true, usage };
 }
 
 /** Read-only helper for tests / future UI meter. */

@@ -3,23 +3,23 @@
  *
  * Ask-anything: stream a reply. No DB / history persistence yet.
  * Auth: Bearer or cookie. Requires customers.read + Pro.
- * Caps: kill switch, burst rate limit, monthly turn meter (1 per request).
+ * Caps: kill switch, burst rate limit, monthly turn meter (charge on success).
  * Body: { messages: UIMessage[] } (AI SDK useChat)
  */
 
 import { runAssistantChatPoc } from '@/features/assistant/chat/server/runAssistantChatPoc';
 import { assertAssistantChatAllowed } from '@/features/assistant/server/assistantChatGuards';
+import { reserveAssistantChatTurn } from '@/features/assistant/server/assistantUsageMonth';
 import { assistantProRequiredResponse } from '@/features/assistant/server/requireAssistantPro';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
 import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
+import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { UIMessage } from 'ai';
 import { NextResponse } from 'next/server';
 
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  let releaseTurn: (() => Promise<void>) | null = null;
-
   try {
     const auth = await getAuthenticatedUser(request);
     if ('error' in auth) {
@@ -93,20 +93,25 @@ export async function POST(request: Request) {
       request,
     });
     if (!allowed.ok) return allowed.response;
-    releaseTurn = allowed.release;
 
+    const businessId = resolved.businessId;
     return await runAssistantChatPoc({
       messages,
-      businessId: resolved.businessId,
+      businessId,
+      onSuccessfulTurn: async () => {
+        const charged = await reserveAssistantChatTurn(
+          createSupabaseAdminClient(),
+          businessId
+        );
+        if (!charged.ok) {
+          console.warn('[assistant:chat] success charge skipped at limit', {
+            businessId,
+            used: charged.usage.used,
+          });
+        }
+      },
     });
   } catch (error) {
-    if (releaseTurn) {
-      try {
-        await releaseTurn();
-      } catch (releaseError) {
-        console.error('[assistant:chat] turn release failed', releaseError);
-      }
-    }
     console.error('[assistant:chat]', error);
     return NextResponse.json(
       {

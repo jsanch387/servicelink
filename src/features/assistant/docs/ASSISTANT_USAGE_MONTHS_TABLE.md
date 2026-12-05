@@ -43,11 +43,11 @@ Monthly meter for Assistant outbound texts **and** Ask chat turns. **Limits are 
 | `releaseAssistantTextUsage(n)` | Best-effort decrement (rollback helper)                                   |
 | `getAssistantChatUsage`        | Read chat turns for current UTC month                                     |
 | `reserveAssistantChatTurn`     | Upsert `chat_turn_count = used + 1` if under limit                        |
-| `releaseAssistantChatTurn`     | Best-effort decrement if the model call fails after reserve               |
+| `releaseAssistantChatTurn`     | Best-effort decrement helper (unused by Ask charge-on-success path)       |
 
 **v1 Send path:** increment **+1 per delivered item** after a new `assistant_actions` `sent` row is created — never for failed SMS, opt-out, or missing phone.
 
-**Ask chat path:** reserve **+1 per `POST /api/assistant/chat`** before streaming (after Pro + kill switch + burst rate limit).
+**Ask chat path:** check remaining before streaming; charge **+1 only after a successful completed stream** (after Pro + kill switch + burst rate limit). Failed / aborted asks do not count.
 
 UI (texts): prepare pill “`{sent}` of `{limit}` texts this month”.  
 UI (Ask): composer ring; click shows “`{used}` of `{limit}` questions this month”.

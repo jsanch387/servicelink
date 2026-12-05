@@ -18,11 +18,16 @@ import type {
   AssistantPerson,
 } from '../today/buildAssistantToday';
 import type {
+  ActivityEntry,
   ActivityFilter,
   AssistantDraft,
   AssistantView,
   DayMoment,
 } from '../types';
+import {
+  activityFromSuccessfulDrafts,
+  prependActivityEntries,
+} from '../utils/activityFromSuccessfulDrafts';
 import { ActivityLog } from './ActivityLog';
 import {
   EveningMoment,
@@ -152,6 +157,15 @@ export function AssistantPage({
   const [pendingAction, setPendingAction] = useState<'send' | null>(null);
   const [proTeaserOpen, setProTeaserOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(showWelcome);
+  const [activity, setActivity] = useState<readonly ActivityEntry[]>(
+    () => today.activity
+  );
+  const [reviews, setReviews] = useState<readonly AssistantPerson[]>(
+    () => today.reviews
+  );
+  const [checkIns, setCheckIns] = useState<readonly AssistantPerson[]>(
+    () => today.checkIns
+  );
 
   const dismissWelcome = async () => {
     setWelcomeOpen(false);
@@ -163,8 +177,8 @@ export function AssistantPage({
   };
 
   const entries = useMemo(
-    () => filterActivity(today.activity, filter),
-    [today.activity, filter]
+    () => filterActivity(activity, filter),
+    [activity, filter]
   );
 
   const markDrafts = (ids: readonly string[], status: 'sent' | 'skipped') => {
@@ -228,7 +242,25 @@ export function AssistantPage({
       setUsage(result.usage);
 
       const successIds = successDraftIds(drafts, ids, result.results);
-      if (successIds.length > 0) markDrafts(successIds, 'sent');
+      if (successIds.length > 0) {
+        markDrafts(successIds, 'sent');
+        const sentDrafts = drafts.filter(draft =>
+          successIds.includes(draft.id)
+        );
+        setActivity(current =>
+          prependActivityEntries(
+            current,
+            activityFromSuccessfulDrafts(sentDrafts, successIds)
+          )
+        );
+        const sentPersonIds = new Set(sentDrafts.map(draft => draft.id));
+        setReviews(current =>
+          current.filter(person => !sentPersonIds.has(person.id))
+        );
+        setCheckIns(current =>
+          current.filter(person => !sentPersonIds.has(person.id))
+        );
+      }
 
       const failed = (result.results ?? []).filter(item => !item.ok);
       if (failed.length > 0) {
@@ -287,9 +319,9 @@ export function AssistantPage({
 
           {view === 'today' && moment === 'morning' ? (
             <MorningMoment
-              reviews={today.reviews}
-              checkIns={today.checkIns}
-              activity={today.activity}
+              reviews={reviews}
+              checkIns={checkIns}
+              activity={activity}
               chatUsage={chatUsage}
               unlocked={isPro}
               onOpenActivity={() => setView('activity')}
