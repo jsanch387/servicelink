@@ -7,6 +7,7 @@ import {
 import { DEFAULT_SCHEDULE } from '@/features/availability/types/availability';
 import { isPublicBusinessSlugVisible } from '@/features/business-profile/server/publicBusinessSlugVisibility';
 import { loadPublicBookingServiceLocation } from '@/features/business-profile/server/loadPrimaryServiceArea';
+import type { PublicBookingServiceLocation } from '@/features/business-profile/utils/publicServiceLocation';
 import { isProAccess } from '@/features/pricing';
 import { PublicMembershipSubscribePage } from '@/features/subscriptions/components/PublicMembershipSubscribePage';
 import { MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT } from '@/features/subscriptions/constants/membershipVisitDuration';
@@ -30,6 +31,26 @@ interface PublicMembershipSubscribeRouteProps {
   }>;
 }
 
+function shopVisitAddressLines(
+  location: PublicBookingServiceLocation
+): string[] {
+  if (location.mode !== 'shop_only') return [];
+  const street = [location.shopStreet, location.shopUnit]
+    .map(part => part.trim())
+    .filter(Boolean)
+    .join(', ');
+  const city = location.shopCity.trim() || location.city.trim();
+  const state = location.shopState.trim() || location.state.trim();
+  const zip =
+    location.shopZip.trim() ||
+    (location.shopCity.trim() ? '' : location.zip.trim());
+  const cityLine = [[city, state].filter(Boolean).join(', '), zip]
+    .filter(Boolean)
+    .join(' ');
+  if (street || cityLine) return [street, cityLine].filter(Boolean);
+  return location.shopAddressLabel ? [location.shopAddressLabel] : [];
+}
+
 function firstParam(value: string | string[] | undefined): string | undefined {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value[0];
@@ -44,7 +65,7 @@ export default async function PublicMembershipSubscribeRoute({
   const sp = (await searchParams) ?? {};
   const planId = firstParam(sp.planId)?.trim() ?? '';
   const priceId = firstParam(sp.priceId)?.trim() ?? '';
-  if (!slug?.trim() || !planId || !priceId) notFound();
+  if (!slug?.trim() || !planId) notFound();
 
   const admin = createSupabaseAdminClient();
   const visible = await isPublicBusinessSlugVisible(admin, slug);
@@ -92,9 +113,12 @@ export default async function PublicMembershipSubscribeRoute({
     ownerHasPro,
   });
   const plan = plans.find(p => p.id === planId) ?? null;
-  const cadence =
-    plan?.cadenceOptions.find(option => option.id === priceId) ?? null;
-  if (!plan || !cadence) notFound();
+  if (!plan || plan.cadenceOptions.length === 0) notFound();
+  const initialPriceId = plan.cadenceOptions.some(
+    option => option.id === priceId
+  )
+    ? priceId
+    : null;
 
   const availabilityRow = await getAvailabilityForBusiness(admin, businessId);
   const weeklySchedule = availabilityRow?.weekly_schedule ?? DEFAULT_SCHEDULE;
@@ -141,7 +165,7 @@ export default async function PublicMembershipSubscribeRoute({
         slug
       }
       plan={plan}
-      cadenceOption={cadence}
+      initialPriceId={initialPriceId}
       bookingFlowLocale={bookingFlowLocale}
       weeklySchedule={weeklySchedule}
       timeOffBlocks={timeOffBlocks}
@@ -152,6 +176,7 @@ export default async function PublicMembershipSubscribeRoute({
         plan.visitDurationMinutes ?? MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT
       }
       serviceLocationMode={serviceLocation.mode}
+      shopLocationLines={shopVisitAddressLines(serviceLocation)}
     />
   );
 }

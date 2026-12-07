@@ -58,6 +58,7 @@ export function MembershipSubscribeReview({
   firstVisitTime,
   visitDurationMinutes,
   needsAddress,
+  shopLocationLines = [],
   bookingFlowLocale = 'en',
 }: {
   plan: CustomerSubscriptionPlan;
@@ -67,6 +68,8 @@ export function MembershipSubscribeReview({
   firstVisitTime: string;
   visitDurationMinutes: number;
   needsAddress: boolean;
+  /** Shop visit. Empty when the customer entered their own address. */
+  shopLocationLines?: string[];
   bookingFlowLocale?: PublicBookingFlowLocale;
 }) {
   const ui = publicBookingUi(bookingFlowLocale);
@@ -125,6 +128,24 @@ export function MembershipSubscribeReview({
           </p>
         </div>
       </section>
+
+      {shopLocationLines.length > 0 ? (
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
+          <div className="px-4 py-4 sm:px-6 sm:py-5">
+            <p className="text-sm text-white/60">
+              {ui.subscriptions.reviewLocationLabel}
+            </p>
+            <div className="mt-1 text-sm leading-5 text-white">
+              {shopLocationLines.map(line => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+            <p className="mt-1 text-sm text-white/60">
+              {ui.subscriptions.reviewShopLocationHint}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
         <div className="grid grid-cols-1 gap-5 px-4 py-4 sm:grid-cols-2 sm:gap-x-8 sm:px-6 sm:py-5">

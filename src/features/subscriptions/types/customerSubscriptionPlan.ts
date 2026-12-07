@@ -21,6 +21,11 @@ export interface SubscriptionCadenceOption {
   taxRateBps?: number;
   /** Pre-select this option when the card loads. */
   isDefault?: boolean;
+  /** Set when this price belongs to a named option such as Truck. */
+  optionId?: string;
+  optionName?: string;
+  /** Visit length for that named option. */
+  visitDurationMinutes?: number;
 }
 
 /**

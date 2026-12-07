@@ -369,6 +369,10 @@ export type PublicBookingUi = {
       { title: string; body: string },
     ];
     howItWorksContinueCta: string;
+    /** Shown after how it works when the plan has more than one price. */
+    choosePriceTitle: string;
+    choosePriceHint: string;
+    choosePriceRequired: string;
     contactTitle: string;
     contactHint: string;
     contactContinueCta: string;
@@ -390,6 +394,11 @@ export type PublicBookingUi = {
     reviewTitle: string;
     /** Date row on the subscribe review. The visit itself is not a charge. */
     reviewFirstVisitLabel: string;
+    /** Shop-only review card. Tells the customer they go to the business. */
+    reviewLocationLabel: string;
+    reviewShopLocationHint: string;
+    /** Service details when the visit is at the shop and no address is collected. */
+    serviceDetailsHintShop: string;
     /** Back link on `/{slug}/subscribe`. */
     subscribePageBackLabel: string;
     subscribeStepBackLabel: string;

@@ -8,9 +8,12 @@ export interface OwnerSubscriptionPlan {
   id: string;
   name: string;
   description: string;
-  /** How long each membership visit lasts (minutes). */
+  /** How long each membership visit lasts (minutes). One-price plans use this for every visit. */
   visitDurationMinutes: number;
+  /** Schedules for a one-price plan. Empty when the plan uses named price options. */
   cadenceOptions: SubscriptionCadenceOption[];
+  /** Named prices. Empty on a one-price plan. */
+  priceOptions?: OwnerPlanPriceOption[];
   createdAt: string;
   /**
    * Stored as true for all live plans. Hide/remove will be delete later —
@@ -37,15 +40,30 @@ export type OwnerSubscriberVisitStatus =
   | 'completed'
   | 'none';
 
+/** Year, make, and model saved for a subscriber. */
+export interface OwnerSubscriberVehicle {
+  year: string;
+  make: string;
+  model: string;
+}
+
 /** Customer subscriber row for owner UI (from customer_memberships). */
 export interface OwnerSubscriber {
   id: string;
   customerName: string;
   email: string;
   phone?: string;
+  /** Service address from the membership visit or the customer profile. */
+  address?: string | null;
+  /** Vehicle captured when this subscription was created. */
+  vehicles?: OwnerSubscriberVehicle[];
+  /** Sum of paid membership invoices. Null when invoices could not be loaded. */
+  totalSpendCents?: number | null;
   /** Linked CRM customer when known. */
   customerId?: string | null;
   planId: string;
+  /** Price this member is billed on. Used to count subscribers per price. */
+  planPriceId?: string | null;
   planName: string;
   /** Plan was soft-deleted after this membership ended. */
   planRemoved?: boolean;
@@ -123,7 +141,15 @@ export const OWNER_CADENCE_PRESETS: OwnerCadencePreset[] = [
   },
 ];
 
-export type CreatePlanWizardStep = 'name' | 'cadence' | 'description';
+export interface OwnerPlanPriceOption {
+  id: string;
+  name: string;
+  visitDurationMinutes: number;
+  sortOrder: number;
+  prices: SubscriptionCadenceOption[];
+}
+
+export type CreatePlanWizardStep = 'name' | 'pricing' | 'description';
 
 export type OwnerSubscriptionsSetupPhase = 'create_first' | 'list';
 

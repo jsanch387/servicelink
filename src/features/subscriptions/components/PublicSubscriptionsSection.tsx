@@ -25,13 +25,12 @@ export const PublicSubscriptionsSection: React.FC<
 
   if (plans.length === 0) return null;
 
-  const handleSubscribe = (planId: string, cadenceOptionId: string) => {
+  const handleSubscribe = (planId: string) => {
     const slug = businessSlug?.trim();
     if (!slug) return;
     router.push(
       getPublicMembershipSubscribePath(slug, {
         planId,
-        priceId: cadenceOptionId,
         lang: bookingFlowLocale,
       })
     );

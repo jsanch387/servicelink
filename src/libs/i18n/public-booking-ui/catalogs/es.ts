@@ -387,7 +387,7 @@ export const publicBookingUiEs: PublicBookingUi = {
     howItWorksSteps: [
       {
         title: 'Te suscribes',
-        body: 'Entras al plan con la frecuencia que elegiste.',
+        body: 'Entras al plan y eliges la frecuencia.',
       },
       {
         title: 'Se cobra automáticamente',
@@ -403,6 +403,9 @@ export const publicBookingUiEs: PublicBookingUi = {
       },
     ],
     howItWorksContinueCta: 'Continuar',
+    choosePriceTitle: 'Elige un precio',
+    choosePriceHint: 'Elige la opción que te quede.',
+    choosePriceRequired: 'Elige un precio para continuar.',
     contactTitle: 'Datos de contacto',
     contactHint: 'Agrega tus datos.',
     contactContinueCta: 'Continuar',
@@ -410,6 +413,7 @@ export const publicBookingUiEs: PublicBookingUi = {
       'Ingresa tu nombre, un correo válido y un teléfono de 10 dígitos.',
     serviceDetailsTitle: 'Detalles del servicio',
     serviceDetailsHint: 'Confirma tu dirección y vehículo para esta visita.',
+    serviceDetailsHintShop: 'Confirma tu vehículo para esta visita.',
     serviceDetailsContinueCta: 'Continuar',
     serviceDetailsIncomplete:
       'Completa los campos obligatorios de dirección y vehículo.',
@@ -427,6 +431,8 @@ export const publicBookingUiEs: PublicBookingUi = {
     firstVisitNoSlots: 'No hay horarios este día. Prueba otra fecha.',
     reviewTitle: 'Revisar',
     reviewFirstVisitLabel: 'Primera visita',
+    reviewLocationLabel: 'Ubicación',
+    reviewShopLocationHint: 'Vas a ir al local.',
     subscribePageBackLabel: 'Suscripciones',
     subscribeStepBackLabel: 'Atrás',
     continueToCheckoutCta: 'Continuar al pago',

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 import type { LoadOwnerMembershipsResult } from '../server/loadOwnerMembershipsState';
 import type { MembershipsAccess } from '../types/membershipsAccess';
-import type { OwnerSubscriber } from '../types/ownerSubscriptionPlan';
+import type { OwnerSubscriptionsListTab } from '../types/ownerSubscriptionPlan';
 import { SubscriptionsConnectGate } from './gates/SubscriptionsConnectGate';
 import { SubscriptionsNotProGate } from './gates/SubscriptionsNotProGate';
 import { SubscriptionsPaymentsGate } from './gates/SubscriptionsPaymentsGate';
@@ -20,8 +20,7 @@ type ViewPhase = 'create_first' | 'list';
 interface OwnerSubscriptionsPageProps {
   loadResult: LoadOwnerMembershipsResult;
   access: MembershipsAccess;
-  /** Prefetched for the Subscribers tab. */
-  subscribers?: OwnerSubscriber[];
+  initialTab?: OwnerSubscriptionsListTab;
 }
 
 /**
@@ -31,7 +30,7 @@ interface OwnerSubscriptionsPageProps {
 export const OwnerSubscriptionsPage: React.FC<OwnerSubscriptionsPageProps> = ({
   loadResult,
   access,
-  subscribers,
+  initialTab = 'plans',
 }) => {
   const router = useRouter();
   const gate = access.gate;
@@ -124,7 +123,7 @@ export const OwnerSubscriptionsPage: React.FC<OwnerSubscriptionsPageProps> = ({
             <OwnerSubscriptionsPlanList
               plans={plans}
               catalogWritable={catalogWritable}
-              initialSubscribers={subscribers}
+              initialTab={initialTab}
             />
           ) : null}
         </div>

@@ -12,6 +12,7 @@ import {
 } from './membershipsTransactionLog';
 import { membershipStripeUnitAmount } from './membershipSalesTax';
 import {
+  membershipPlanPriceOptionsOf,
   membershipPlanPricesOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
@@ -194,6 +195,23 @@ export async function syncMembershipPlanStripeCatalog(
     }
 
     const nextPrices: PriceRow[] = [];
+    const optionIds = [
+      ...new Set(
+        prices
+          .map(price => price.price_option_id)
+          .filter((id): id is string => Boolean(id))
+      ),
+    ];
+    const optionNames = new Map<string, string>();
+    if (optionIds.length > 0) {
+      const { data: optionRows } = await membershipPlanPriceOptionsOf(supabase)
+        .select('id, name')
+        .in('id', optionIds);
+      for (const option of optionRows ?? []) {
+        const name = String(option.name ?? '').trim();
+        if (name) optionNames.set(String(option.id), name);
+      }
+    }
 
     for (const price of prices) {
       const interval = asStripeInterval(price.interval_unit);
@@ -247,6 +265,9 @@ export async function syncMembershipPlanStripeCatalog(
       }
 
       if (needsNewPrice) {
+        const optionName = price.price_option_id
+          ? optionNames.get(price.price_option_id)
+          : undefined;
         const createdPrice = await stripe.prices.create({
           product: productId,
           unit_amount: membershipStripeUnitAmount({
@@ -258,9 +279,13 @@ export async function syncMembershipPlanStripeCatalog(
             interval,
             interval_count: price.interval_count,
           },
+          ...(optionName ? { nickname: optionName.slice(0, 250) } : {}),
           metadata: {
             ...planMeta,
             membership_plan_price_id: price.id,
+            ...(price.price_option_id
+              ? { membership_plan_price_option_id: price.price_option_id }
+              : {}),
             tax_rate_bps: String(price.tax_rate_bps ?? 0),
             tax_cents: String(price.tax_cents ?? 0),
           },

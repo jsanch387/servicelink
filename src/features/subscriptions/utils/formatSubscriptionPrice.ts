@@ -1,9 +1,6 @@
 import type { PublicBookingFlowLocale } from '@/constants/routes';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
-import type {
-  SubscriptionCadenceOption,
-  SubscriptionCadenceUnit,
-} from '../types/customerSubscriptionPlan';
+import type { SubscriptionCadenceOption } from '../types/customerSubscriptionPlan';
 
 /** Keeps cents when the amount is not a whole dollar. */
 export function formatMembershipAmountCents(cents: number): string {
@@ -77,21 +74,24 @@ export function formatCadenceOptionLabel(
   return count === 1 ? labels.yearly : labels.everyYears(count);
 }
 
-export function getDefaultCadenceOption(
-  options: SubscriptionCadenceOption[]
-): SubscriptionCadenceOption | null {
-  if (options.length === 0) return null;
-  return options.find(option => option.isDefault) ?? options[0];
+/** Every billable price on a plan, whether it is one price or a named option. */
+export function collectPlanPrices(plan: {
+  cadenceOptions: SubscriptionCadenceOption[];
+  priceOptions?: Array<{ prices: SubscriptionCadenceOption[] }>;
+}): SubscriptionCadenceOption[] {
+  const byId = new Map<string, SubscriptionCadenceOption>();
+  for (const price of plan.cadenceOptions) byId.set(price.id, price);
+  for (const option of plan.priceOptions ?? []) {
+    for (const price of option.prices) byId.set(price.id, price);
+  }
+  return [...byId.values()];
 }
 
-/** @deprecated Use formatCadencePriceSuffix with a cadence option. */
-export function formatBillingIntervalLabel(
-  interval: SubscriptionCadenceUnit | 'quarter',
-  locale: PublicBookingFlowLocale = 'en'
-): string {
-  const suffix = publicBookingUi(locale).subscriptions.cadenceSuffix;
-  if (interval === 'week') return suffix.week;
-  if (interval === 'month') return suffix.month;
-  if (interval === 'quarter') return suffix.months(3);
-  return suffix.year;
+export function lowestPlanPrice(
+  prices: SubscriptionCadenceOption[]
+): SubscriptionCadenceOption | null {
+  return prices.reduce<SubscriptionCadenceOption | null>((lowest, price) => {
+    if (!lowest || price.priceCents < lowest.priceCents) return price;
+    return lowest;
+  }, null);
 }

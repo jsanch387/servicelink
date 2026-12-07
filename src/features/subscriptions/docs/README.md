@@ -56,15 +56,16 @@ src/features/subscriptions/
 
 ## Status
 
-| Area                                                        | Status                             |
-| ----------------------------------------------------------- | ---------------------------------- |
-| Owner create / edit / soft-delete plans                     | Live                               |
-| Public subscribe → Stripe Checkout + webhook members        | Live                               |
-| First visit + period visit (book / send link / cancel appt) | Live                               |
-| Owner cancel membership (period-end / now)                  | Live                               |
-| Duplicate subscribe blocked (email or phone)                | Live                               |
-| Customer Portal manage / cancel                             | Live                               |
-| Renewal reminder / invoice emails                           | Built; confirm on a real next bill |
+| Area                                                        | Status                                |
+| ----------------------------------------------------------- | ------------------------------------- |
+| Owner create / edit / soft-delete plans                     | Live (one price per schedule)         |
+| Named price options (`membership_plan_price_options`)       | Live on create, edit, and plan detail |
+| Public subscribe → Stripe Checkout + webhook members        | Live                                  |
+| First visit + period visit (book / send link / cancel appt) | Live                                  |
+| Owner cancel membership (period-end / now)                  | Live                                  |
+| Duplicate subscribe blocked (email or phone)                | Live                                  |
+| Customer Portal manage / cancel                             | Live                                  |
+| Renewal reminder / invoice emails                           | Built; confirm on a real next bill    |
 
 ---
 

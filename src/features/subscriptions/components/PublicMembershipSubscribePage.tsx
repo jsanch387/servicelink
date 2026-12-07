@@ -30,14 +30,12 @@ import {
 import Link from 'next/link';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT } from '../constants/membershipVisitDuration';
-import type {
-  CustomerSubscriptionPlan,
-  SubscriptionCadenceOption,
-} from '../types/customerSubscriptionPlan';
+import type { CustomerSubscriptionPlan } from '../types/customerSubscriptionPlan';
 import {
   isMembershipContactComplete,
   isMembershipServiceDetailsComplete,
 } from '../utils/membershipServiceDetailsComplete';
+import { MembershipChoosePriceStep } from './MembershipChoosePriceStep';
 import { MembershipSubscribeReview } from './MembershipSubscribeReview';
 import {
   EMPTY_MEMBERSHIP_SERVICE_DETAILS,
@@ -50,7 +48,8 @@ interface PublicMembershipSubscribePageProps {
   businessSlug: string;
   businessName: string;
   plan: CustomerSubscriptionPlan;
-  cadenceOption: SubscriptionCadenceOption;
+  /** Set when a link already names a price. The customer can still change it. */
+  initialPriceId?: string | null;
   bookingFlowLocale?: PublicBookingFlowLocale;
   weeklySchedule: WeeklySchedule;
   timeOffBlocks: TimeOffInterval[];
@@ -59,10 +58,13 @@ interface PublicMembershipSubscribePageProps {
   schedulingReady: boolean;
   visitDurationMinutes?: number;
   serviceLocationMode?: ServiceLocationMode;
+  /** Shop address lines. Empty when the business travels to the customer. */
+  shopLocationLines?: string[];
 }
 
 type SubscribeStep =
   | 'howItWorks'
+  | 'choosePrice'
   | 'contact'
   | 'serviceDetails'
   | 'firstVisit'
@@ -90,8 +92,8 @@ function useIsLargeScreen() {
 }
 
 /**
- * Public subscribe: how it works → contact → (details if needed) → date → Checkout.
- * Existing CRM customers get address/vehicle silently when complete.
+ * Public subscribe: how it works → price (when there is more than one) →
+ * contact → details → date → Checkout.
  */
 export const PublicMembershipSubscribePage: React.FC<
   PublicMembershipSubscribePageProps
@@ -99,7 +101,7 @@ export const PublicMembershipSubscribePage: React.FC<
   businessSlug,
   businessName,
   plan,
-  cadenceOption,
+  initialPriceId = null,
   bookingFlowLocale = 'en',
   weeklySchedule,
   timeOffBlocks,
@@ -108,11 +110,29 @@ export const PublicMembershipSubscribePage: React.FC<
   schedulingReady,
   visitDurationMinutes = MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT,
   serviceLocationMode = 'mobile_only',
+  shopLocationLines = [],
 }) => {
   const ui = publicBookingUi(bookingFlowLocale);
   const isLargeScreen = useIsLargeScreen();
   const needsAddress = serviceLocationMode !== 'shop_only';
   const needsVehicle = true;
+
+  const needsPriceChoice = plan.cadenceOptions.length > 1;
+  const [selectedPriceId, setSelectedPriceId] = useState(() => {
+    const linked = initialPriceId?.trim() ?? '';
+    if (linked && plan.cadenceOptions.some(option => option.id === linked)) {
+      return linked;
+    }
+    if (!needsPriceChoice) return plan.cadenceOptions[0]?.id ?? '';
+    return '';
+  });
+  const cadenceOption =
+    plan.cadenceOptions.find(option => option.id === selectedPriceId) ?? null;
+  const resolvedVisitMinutes =
+    cadenceOption?.visitDurationMinutes &&
+    cadenceOption.visitDurationMinutes >= 30
+      ? cadenceOption.visitDurationMinutes
+      : visitDurationMinutes;
 
   const [step, setStep] = useState<SubscribeStep>('howItWorks');
   const [isContinuing, setIsContinuing] = useState(false);
@@ -135,6 +155,11 @@ export const PublicMembershipSubscribePage: React.FC<
     setFirstVisitTime(null);
   }, [firstVisitDate]);
 
+  useEffect(() => {
+    setFirstVisitDate(null);
+    setFirstVisitTime(null);
+  }, [selectedPriceId]);
+
   const profileSubscriptionsHref = (() => {
     const base = getPublicBusinessProfilePath(businessSlug, {
       lang: bookingFlowLocale,
@@ -144,11 +169,13 @@ export const PublicMembershipSubscribePage: React.FC<
   })();
 
   const steps = useMemo(() => {
-    const order: SubscribeStep[] = ['howItWorks', 'contact'];
+    const order: SubscribeStep[] = ['howItWorks'];
+    if (needsPriceChoice) order.push('choosePrice');
+    order.push('contact');
     if (needsAddress || needsVehicle) order.push('serviceDetails');
     order.push('firstVisit', 'review');
     return order;
-  }, [needsAddress, needsVehicle]);
+  }, [needsAddress, needsVehicle, needsPriceChoice]);
   const stepIndex = steps.indexOf(step);
 
   const lookupAndAdvanceFromContact = async () => {
@@ -225,6 +252,11 @@ export const PublicMembershipSubscribePage: React.FC<
   };
 
   const handleCheckout = async () => {
+    if (!cadenceOption) {
+      toast.warning(ui.subscriptions.choosePriceRequired);
+      if (needsPriceChoice) setStep('choosePrice');
+      return;
+    }
     if (!firstVisitDate) {
       toast.warning(ui.subscriptions.firstVisitRequired);
       return;
@@ -259,10 +291,10 @@ export const PublicMembershipSubscribePage: React.FC<
         body: JSON.stringify({
           businessSlug,
           planId: plan.id,
-          priceId: cadenceOption.id,
+          priceId: cadenceOption?.id,
           firstVisitDate: firstVisitYmd,
           firstVisitTime: firstVisitTime.trim().slice(0, 5),
-          visitDurationMinutes,
+          visitDurationMinutes: resolvedVisitMinutes,
           street: needsAddress ? details.street.trim() : '',
           unit: needsAddress ? details.unit.trim() : '',
           city: needsAddress ? details.city.trim() : '',
@@ -301,22 +333,8 @@ export const PublicMembershipSubscribePage: React.FC<
   };
 
   const goBack = () => {
-    if (step === 'review') {
-      setStep('firstVisit');
-      return;
-    }
-    if (step === 'firstVisit') {
-      setStep(needsAddress || needsVehicle ? 'serviceDetails' : 'contact');
-      return;
-    }
-    if (step === 'serviceDetails') {
-      setStep('contact');
-      return;
-    }
-    if (step === 'contact') {
-      setStep('howItWorks');
-      return;
-    }
+    const previous = steps[stepIndex - 1];
+    if (previous) setStep(previous);
   };
 
   const canPay = Boolean(firstVisitDate && firstVisitTime);
@@ -401,6 +419,26 @@ export const PublicMembershipSubscribePage: React.FC<
           </section>
         ) : null}
 
+        {step === 'choosePrice' ? (
+          <section
+            aria-labelledby="subscribe-price-heading"
+            className="space-y-6"
+          >
+            <PublicMembershipStepHeading
+              id="subscribe-price-heading"
+              title={ui.subscriptions.choosePriceTitle}
+              hint={ui.subscriptions.choosePriceHint}
+            />
+            <MembershipChoosePriceStep
+              prices={plan.cadenceOptions}
+              selectedPriceId={selectedPriceId}
+              planVisitMinutes={visitDurationMinutes}
+              bookingFlowLocale={bookingFlowLocale}
+              onSelect={setSelectedPriceId}
+            />
+          </section>
+        ) : null}
+
         {step === 'contact' ? (
           <section
             aria-labelledby="subscribe-contact-heading"
@@ -438,7 +476,11 @@ export const PublicMembershipSubscribePage: React.FC<
             <PublicMembershipStepHeading
               id="subscribe-details-heading"
               title={ui.subscriptions.serviceDetailsTitle}
-              hint={ui.subscriptions.serviceDetailsHint}
+              hint={
+                needsAddress
+                  ? ui.subscriptions.serviceDetailsHint
+                  : ui.subscriptions.serviceDetailsHintShop
+              }
             />
             <MembershipServiceDetailsFields
               value={details}
@@ -468,7 +510,7 @@ export const PublicMembershipSubscribePage: React.FC<
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4 lg:p-5">
               <DateSelector
                 weeklySchedule={weeklySchedule}
-                serviceDurationMinutes={visitDurationMinutes}
+                serviceDurationMinutes={resolvedVisitMinutes}
                 existingBookings={blockedSlots}
                 timeOffBlocks={timeOffBlocks}
                 minimumNotice={minimumNotice}
@@ -485,7 +527,7 @@ export const PublicMembershipSubscribePage: React.FC<
             <div>
               <TimeSlotGrid
                 selectedDate={firstVisitDate}
-                serviceDurationMinutes={visitDurationMinutes}
+                serviceDurationMinutes={resolvedVisitMinutes}
                 weeklySchedule={weeklySchedule}
                 existingBookings={blockedSlots}
                 timeOffBlocks={timeOffBlocks}
@@ -502,7 +544,10 @@ export const PublicMembershipSubscribePage: React.FC<
           </section>
         ) : null}
 
-        {step === 'review' && firstVisitDate && firstVisitTime ? (
+        {step === 'review' &&
+        cadenceOption &&
+        firstVisitDate &&
+        firstVisitTime ? (
           <section
             aria-labelledby="subscribe-review-heading"
             className="space-y-6"
@@ -517,8 +562,9 @@ export const PublicMembershipSubscribePage: React.FC<
               details={details}
               firstVisitDate={firstVisitDate}
               firstVisitTime={firstVisitTime}
-              visitDurationMinutes={visitDurationMinutes}
+              visitDurationMinutes={resolvedVisitMinutes}
               needsAddress={needsAddress}
+              shopLocationLines={shopLocationLines}
               bookingFlowLocale={bookingFlowLocale}
             />
           </section>
@@ -533,9 +579,31 @@ export const PublicMembershipSubscribePage: React.FC<
               variant="inverse"
               fullWidth
               size={isLargeScreen ? 'lg' : 'sm'}
-              onClick={() => setStep('contact')}
+              onClick={() => {
+                const next = steps[stepIndex + 1];
+                if (next) setStep(next);
+              }}
             >
               {ui.subscriptions.howItWorksContinueCta}
+            </Button>
+          ) : null}
+
+          {step === 'choosePrice' ? (
+            <Button
+              type="button"
+              variant="inverse"
+              fullWidth
+              size={isLargeScreen ? 'lg' : 'sm'}
+              onClick={() => {
+                if (!cadenceOption) {
+                  toast.warning(ui.subscriptions.choosePriceRequired);
+                  return;
+                }
+                const next = steps[stepIndex + 1];
+                if (next) setStep(next);
+              }}
+            >
+              {ui.common.continue}
             </Button>
           ) : null}
 

@@ -6,8 +6,10 @@ import { mapMembershipPlanToOwner } from './mapMembershipPlanRow';
 import {
   loadMembershipShopTax,
   withMembershipCadenceTax,
+  withMembershipPriceOptionsTax,
 } from './membershipSalesTax';
 import {
+  membershipPlanPriceOptionsOf,
   membershipPlanPricesOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
@@ -31,6 +33,13 @@ export async function getMembershipPlanForBusiness(
     .eq('plan_id', planId)
     .order('created_at', { ascending: true });
 
+  const { data: optionRows, error: optionsError } =
+    await membershipPlanPriceOptionsOf(supabase)
+      .select('*')
+      .eq('plan_id', planId)
+      .order('sort_order', { ascending: true });
+  if (optionsError) return null;
+
   const activeSubscriberCount = await countActivePlanSubscribers(
     supabase,
     businessId,
@@ -40,11 +49,13 @@ export async function getMembershipPlanForBusiness(
   const mapped = mapMembershipPlanToOwner(
     planRow,
     priceRows ?? [],
-    activeSubscriberCount
+    activeSubscriberCount,
+    optionRows ?? []
   );
   const shopTax = await loadMembershipShopTax(supabase, businessId);
   return {
     ...mapped,
     cadenceOptions: withMembershipCadenceTax(mapped.cadenceOptions, shopTax),
+    priceOptions: withMembershipPriceOptionsTax(mapped.priceOptions, shopTax),
   };
 }

@@ -89,17 +89,20 @@ Validated by `parseMembershipPlanWriteBody`:
 - ≥1 cadence; offered pairs only: week/1, week/2, month/1, month/3, month/6; `priceCents` > 0
 - No duplicate `(intervalUnit, intervalCount)` pairs
 
+Named prices use `priceOptions` instead of `cadenceOptions`. Each option has a name, its own visit length, and one or more schedules. `price_option_id` on the price row points at `membership_plan_price_options`. One-price saves still send only `cadenceOptions` and leave `price_option_id` null. A name cannot repeat on the same plan. Removing a price that still has subscribers is blocked.
+
 ---
 
 ## What we save (owner create / edit)
 
 ### Create — `createMembershipPlanForBusiness`
 
-| Destination              | Fields written                                                                                                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `membership_plans`       | `business_id`, `name`, `description` (full copy), `visit_duration_minutes`, `is_published: true`, `is_popular: false`, `sort_order: 0`, then `stripe_product_id` |
-| `membership_plan_prices` | one row per cadence: `interval_*`, `price_cents`, `currency: 'usd'`, `is_default` (first = true), then `stripe_price_id`                                         |
-| Stripe Connect           | Product + Price(s) via `syncMembershipPlanStripeCatalog`                                                                                                         |
+| Destination                     | Fields written                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `membership_plans`              | `business_id`, `name`, `description` (full copy), `visit_duration_minutes`, `is_published: true`, `is_popular: false`, `sort_order: 0`, then `stripe_product_id`                                        |
+| `membership_plan_prices`        | one row per cadence, or one row per option and cadence: `interval_*`, `price_cents`, `currency: 'usd'`, `is_default` (first = true), `price_option_id` null for one-price plans, then `stripe_price_id` |
+| `membership_plan_price_options` | only for multiple prices: `name`, `visit_duration_minutes`, `sort_order`                                                                                                                                |
+| Stripe Connect                  | Product + Price(s) via `syncMembershipPlanStripeCatalog`                                                                                                                                                |
 
 Order: resolve Connect account → insert DB → Stripe sync → store IDs.  
 If price insert **or** Stripe sync fails → plan row **hard-deleted** (cascade prices).
@@ -164,7 +167,7 @@ Called from `src/app/[business-slug]/page.tsx` → `BusinessProfileView` → `Pu
 
 ```
 /subscriptions → /new
-  wizard: name → cadence(s)+price → description
+  wizard: name → pricing (one price, or a price for each option) → description
   POST /api/memberships/plans
   success screen → list (refresh)
 ```

@@ -381,7 +381,7 @@ export const publicBookingUiEn: PublicBookingUi = {
     howItWorksSteps: [
       {
         title: 'You subscribe',
-        body: 'You’re signing up for ongoing care on the schedule you picked.',
+        body: 'You’re signing up for ongoing care on a schedule you choose.',
       },
       {
         title: 'You’re charged automatically',
@@ -397,12 +397,16 @@ export const publicBookingUiEn: PublicBookingUi = {
       },
     ],
     howItWorksContinueCta: 'Continue',
+    choosePriceTitle: 'Choose a price',
+    choosePriceHint: 'Pick the option that fits.',
+    choosePriceRequired: 'Choose a price to continue.',
     contactTitle: 'Contact info',
     contactHint: 'Add your details.',
     contactContinueCta: 'Continue',
     contactIncomplete: 'Enter your name, a valid email, and a 10-digit phone.',
     serviceDetailsTitle: 'Service details',
     serviceDetailsHint: 'Confirm your address and vehicle for this visit.',
+    serviceDetailsHintShop: 'Confirm your vehicle for this visit.',
     serviceDetailsContinueCta: 'Continue',
     serviceDetailsIncomplete:
       'Fill in the required address and vehicle fields.',
@@ -420,6 +424,8 @@ export const publicBookingUiEn: PublicBookingUi = {
     firstVisitNoSlots: 'No open times on this day. Try another date.',
     reviewTitle: 'Review',
     reviewFirstVisitLabel: 'First visit',
+    reviewLocationLabel: 'Location',
+    reviewShopLocationHint: "You'll come to the shop.",
     subscribePageBackLabel: 'Subscriptions',
     subscribeStepBackLabel: 'Back',
     continueToCheckoutCta: 'Continue to pay',

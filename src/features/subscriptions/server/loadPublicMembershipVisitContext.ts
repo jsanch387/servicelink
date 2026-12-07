@@ -25,6 +25,7 @@ import {
   customerMembershipsOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
+import { visitDurationForMembershipPrice } from './membershipOptionDuration';
 import {
   resolveMembershipCustomerServiceSnapshot,
   type MembershipServiceAddress,
@@ -101,7 +102,7 @@ export async function loadPublicMembershipVisitContext(
 
   const { data: row } = await customerMembershipsOf(supabase)
     .select(
-      'id, business_id, plan_id, customer_id, customer_name, customer_email, customer_phone, status, cancel_at_period_end, cancel_at, current_period_start, current_period_end, interval_unit, interval_count, period_visit_booking_id, period_visit_period_start, initial_booking_id'
+      'id, business_id, plan_id, plan_price_id, customer_id, customer_name, customer_email, customer_phone, status, cancel_at_period_end, cancel_at, current_period_start, current_period_end, interval_unit, interval_count, period_visit_booking_id, period_visit_period_start, initial_booking_id'
     )
     .eq('id', membershipId)
     .maybeSingle();
@@ -131,6 +132,11 @@ export async function loadPublicMembershipVisitContext(
     ) {
       visitDurationMinutes = p.visit_duration_minutes;
     }
+    visitDurationMinutes = await visitDurationForMembershipPrice(
+      supabase,
+      row.plan_price_id as string | null,
+      visitDurationMinutes
+    );
   }
 
   let periodVisitDate: string | null = null;

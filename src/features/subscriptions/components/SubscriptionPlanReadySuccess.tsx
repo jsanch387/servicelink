@@ -17,11 +17,14 @@ interface SubscriptionPlanReadySuccessProps {
 function toPublicPreviewPlan(
   plan: OwnerSubscriptionPlan
 ): CustomerSubscriptionPlan {
+  const namedPrices = (plan.priceOptions ?? []).flatMap(
+    option => option.prices
+  );
   return {
     id: plan.id,
     name: plan.name,
     description: plan.description,
-    cadenceOptions: plan.cadenceOptions,
+    cadenceOptions: namedPrices.length > 0 ? namedPrices : plan.cadenceOptions,
   };
 }
 

@@ -1,14 +1,14 @@
 'use client';
 
-import { FilterPills, type FilterPillOption } from '@/components/shared';
-import { API_ROUTES, ROUTES } from '@/constants/routes';
+import {
+  Button,
+  FilterPills,
+  type FilterPillOption,
+} from '@/components/shared';
+import { API_ROUTES } from '@/constants/routes';
 import { UsersIcon } from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
-import type {
-  OwnerSubscriber,
-  OwnerSubscriptionPlan,
-} from '../types/ownerSubscriptionPlan';
+import type { OwnerSubscriber } from '../types/ownerSubscriptionPlan';
 import { formatSubscriptionPriceCents } from '../utils/formatSubscriptionPrice';
 import {
   formatOwnerSubscriberEndedFilterLabel,
@@ -17,21 +17,15 @@ import {
   formatSubscriberPlanLabel,
   getSubscriberStatusClassName,
   getSubscriberStatusLabel,
-  isOwnerSubscriberCanceledForFilterLabel,
-  isOwnerSubscriberInActiveList,
-  isOwnerSubscriberInCanceledList,
   isSubscriberCancelScheduled,
+  OWNER_SUBSCRIBER_PAGE_SIZE,
   type OwnerSubscriberListFilter,
 } from '../utils/ownerSubscriberDisplay';
+import { OwnerSubscriberPreviewDrawer } from './OwnerSubscriberPreviewDrawer';
 
 interface OwnerSubscriptionsSubscribersProps {
-  plans?: OwnerSubscriptionPlan[];
   planIdFilter?: string;
-  variant?: 'page' | 'embedded';
   hidePlanName?: boolean;
-  /** Server-loaded rows — skips the client fetch when provided. */
-  initialSubscribers?: OwnerSubscriber[];
-  onLoaded?: (subscribers: OwnerSubscriber[]) => void;
 }
 
 const NEEDS_VISIT_PILL_CLASS =
@@ -92,29 +86,21 @@ function StatusPill({ subscriber }: { subscriber: OwnerSubscriber }) {
  */
 export const OwnerSubscriptionsSubscribers: React.FC<
   OwnerSubscriptionsSubscribersProps
-> = ({
-  planIdFilter,
-  variant = 'page',
-  hidePlanName = false,
-  initialSubscribers,
-  onLoaded,
-}) => {
-  const router = useRouter();
+> = ({ planIdFilter, hidePlanName = false }) => {
   const [subscribers, setSubscribers] = useState<OwnerSubscriber[] | null>(
-    () => (initialSubscribers !== undefined ? initialSubscribers : null)
+    null
   );
   const [error, setError] = useState<string | null>(null);
   const [listFilter, setListFilter] =
     useState<OwnerSubscriberListFilter>('active');
-  const embedded = variant === 'embedded';
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [activeCount, setActiveCount] = useState(0);
+  const [canceledCount, setCanceledCount] = useState(0);
+  const [selected, setSelected] = useState<OwnerSubscriber | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (initialSubscribers !== undefined) {
-      setSubscribers(initialSubscribers);
-      onLoaded?.(initialSubscribers);
-      return;
-    }
-
     let cancelled = false;
     const load = async () => {
       setError(null);
@@ -123,6 +109,9 @@ export const OwnerSubscriptionsSubscribers: React.FC<
           API_ROUTES.MEMBERSHIPS_SUBSCRIBERS,
           window.location.origin
         );
+        url.searchParams.set('list', listFilter);
+        url.searchParams.set('limit', String(OWNER_SUBSCRIBER_PAGE_SIZE));
+        url.searchParams.set('offset', String(offset));
         if (planIdFilter?.trim()) {
           url.searchParams.set('planId', planIdFilter.trim());
         }
@@ -132,22 +121,25 @@ export const OwnerSubscriptionsSubscribers: React.FC<
         const json = (await res.json().catch(() => null)) as {
           success?: boolean;
           subscribers?: OwnerSubscriber[];
+          total?: number;
+          activeCount?: number;
+          canceledCount?: number;
           error?: string;
         } | null;
         if (cancelled) return;
         if (!res.ok || !json?.success || !Array.isArray(json.subscribers)) {
           setError(json?.error || 'Could not load subscribers.');
           setSubscribers([]);
-          onLoaded?.([]);
           return;
         }
         setSubscribers(json.subscribers);
-        onLoaded?.(json.subscribers);
+        setTotal(json.total ?? json.subscribers.length);
+        setActiveCount(json.activeCount ?? 0);
+        setCanceledCount(json.canceledCount ?? 0);
       } catch {
         if (!cancelled) {
           setError('Could not load subscribers.');
           setSubscribers([]);
-          onLoaded?.([]);
         }
       }
     };
@@ -155,58 +147,44 @@ export const OwnerSubscriptionsSubscribers: React.FC<
     return () => {
       cancelled = true;
     };
-  }, [planIdFilter, onLoaded, initialSubscribers]);
+  }, [planIdFilter, listFilter, offset, reloadKey]);
 
   const rows = useMemo(() => subscribers ?? [], [subscribers]);
-  const currentRows = useMemo(
-    () => rows.filter(row => isOwnerSubscriberInActiveList(row)),
-    [rows]
-  );
-  const endedRows = useMemo(
-    () => rows.filter(row => isOwnerSubscriberInCanceledList(row)),
-    [rows]
-  );
-  const endedCount = endedRows.length;
-  const showListFilters = endedCount > 0;
-  const allEndedCanceled =
-    endedCount > 0 &&
-    endedRows.every(row => isOwnerSubscriberCanceledForFilterLabel(row));
-  const endedFilterLabel =
-    formatOwnerSubscriberEndedFilterLabel(allEndedCanceled);
+  const showListFilters = canceledCount > 0;
+  const endedFilterLabel = formatOwnerSubscriberEndedFilterLabel(true);
   const filterOptions = useMemo<FilterPillOption<OwnerSubscriberListFilter>[]>(
     () => [
       {
         id: 'active',
-        label: `Active (${currentRows.length})`,
+        label: `Active (${activeCount})`,
       },
       {
         id: 'canceled',
-        label: `${endedFilterLabel} (${endedCount})`,
+        label: `${endedFilterLabel} (${canceledCount})`,
       },
     ],
-    [currentRows.length, endedCount, endedFilterLabel]
+    [activeCount, canceledCount, endedFilterLabel]
   );
-  const visibleRows = useMemo(
-    () => (listFilter === 'canceled' ? endedRows : currentRows),
-    [listFilter, currentRows, endedRows]
-  );
-  const listCountLabel =
-    visibleRows.length === 1
-      ? '1 subscriber'
-      : `${visibleRows.length} subscribers`;
+  const listCountLabel = total === 1 ? '1 subscriber' : `${total} subscribers`;
+  const pageStart = total === 0 ? 0 : offset + 1;
+  const pageEnd = Math.min(offset + rows.length, total);
+  const showPager = total > OWNER_SUBSCRIBER_PAGE_SIZE;
 
-  const openDetail = (id: string) => {
-    router.push(ROUTES.DASHBOARD.SUBSCRIPTIONS_SUBSCRIBER(id));
+  const selectFilter = (next: OwnerSubscriberListFilter) => {
+    setListFilter(next);
+    setOffset(0);
   };
 
-  const embeddedCardClass =
-    'overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]';
+  const openDetail = (subscriber: OwnerSubscriber) => {
+    setSelected(subscriber);
+  };
+
   const pageCardClass =
     'overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]';
 
   if (subscribers === null) {
     return (
-      <div className={embedded ? embeddedCardClass : pageCardClass}>
+      <div className={pageCardClass}>
         <div className="space-y-0 divide-y divide-white/5">
           {[0, 1, 2, 3].map(i => (
             <div key={i} className="flex items-center gap-4 px-4 py-3">
@@ -222,26 +200,16 @@ export const OwnerSubscriptionsSubscribers: React.FC<
 
   if (error) {
     return (
-      <div
-        className={
-          embedded
-            ? `${embeddedCardClass} px-5 py-8 text-center sm:px-6`
-            : 'rounded-lg border border-red-400/20 bg-red-400/10 px-6 py-8 text-center'
-        }
-      >
+      <div className="rounded-lg border border-red-400/20 bg-red-400/10 px-6 py-8 text-center">
         <p className="text-sm text-red-200">{error}</p>
       </div>
     );
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && activeCount === 0 && canceledCount === 0) {
     return (
       <div
-        className={
-          embedded
-            ? `${embeddedCardClass} flex flex-col items-center justify-center px-6 py-12 text-center`
-            : `flex flex-col items-center justify-center ${pageCardClass} px-6 py-14 text-center`
-        }
+        className={`flex flex-col items-center justify-center ${pageCardClass} px-6 py-14 text-center`}
       >
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900">
           <UsersIcon className="h-6 w-6 text-zinc-600" aria-hidden />
@@ -250,7 +218,7 @@ export const OwnerSubscriptionsSubscribers: React.FC<
           No subscribers yet
         </h3>
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-zinc-500">
-          {embedded
+          {planIdFilter
             ? 'People subscribed to this plan show up here.'
             : 'When someone subscribes from your booking link, they show up here.'}
         </p>
@@ -258,38 +226,30 @@ export const OwnerSubscriptionsSubscribers: React.FC<
     );
   }
 
-  const showToolbar = !embedded || showListFilters;
-
   return (
     <div className="space-y-3">
-      {showToolbar ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {showListFilters ? (
-            <FilterPills
-              options={filterOptions}
-              value={listFilter}
-              onChange={setListFilter}
-              ariaLabel="Filter subscribers"
-              size="sm"
-            />
-          ) : !embedded && currentRows.length > 0 ? (
-            <p className="text-sm text-zinc-500">{listCountLabel}</p>
-          ) : (
-            <span />
-          )}
-          {showListFilters && !embedded ? (
-            <p className="text-sm text-zinc-500">{listCountLabel}</p>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {showListFilters ? (
+          <FilterPills
+            options={filterOptions}
+            value={listFilter}
+            onChange={selectFilter}
+            ariaLabel="Filter subscribers"
+            size="sm"
+          />
+        ) : total > 0 ? (
+          <p className="text-sm text-zinc-500">{listCountLabel}</p>
+        ) : (
+          <span />
+        )}
+        {showListFilters ? (
+          <p className="text-sm text-zinc-500">{listCountLabel}</p>
+        ) : null}
+      </div>
 
-      {visibleRows.length === 0 ? (
+      {rows.length === 0 ? (
         <div
-          className={
-            embedded
-              ? `${embeddedCardClass} flex flex-col items-center justify-center px-6 py-12 text-center`
-              : `flex flex-col items-center justify-center ${pageCardClass} px-6 py-14 text-center`
-          }
+          className={`flex flex-col items-center justify-center ${pageCardClass} px-6 py-14 text-center`}
         >
           <h3 className="text-base font-semibold text-white">
             {listFilter === 'canceled'
@@ -299,7 +259,7 @@ export const OwnerSubscriptionsSubscribers: React.FC<
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-zinc-500">
             {listFilter === 'canceled'
               ? 'Canceled memberships will show up here.'
-              : embedded
+              : planIdFilter
                 ? 'People subscribed to this plan show up here.'
                 : 'When someone subscribes from your booking link, they show up here.'}
           </p>
@@ -307,16 +267,12 @@ export const OwnerSubscriptionsSubscribers: React.FC<
       ) : (
         <>
           {/* Mobile: compact rows */}
-          <ul
-            className={`divide-y divide-white/5 md:hidden ${
-              embedded ? embeddedCardClass : pageCardClass
-            }`}
-          >
-            {visibleRows.map(subscriber => (
+          <ul className={`divide-y divide-white/5 md:hidden ${pageCardClass}`}>
+            {rows.map(subscriber => (
               <li key={subscriber.id}>
                 <button
                   type="button"
-                  onClick={() => openDetail(subscriber.id)}
+                  onClick={() => openDetail(subscriber)}
                   className="w-full cursor-pointer px-4 py-3 text-left transition-colors hover:bg-white/[0.03]"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -350,11 +306,7 @@ export const OwnerSubscriptionsSubscribers: React.FC<
           </ul>
 
           {/* Desktop: simple table */}
-          <div
-            className={`hidden overflow-x-auto md:block ${
-              embedded ? embeddedCardClass : pageCardClass
-            }`}
-          >
+          <div className={`hidden overflow-x-auto md:block ${pageCardClass}`}>
             <table className="min-w-full">
               <thead>
                 <tr className="border-b border-white/10">
@@ -382,11 +334,11 @@ export const OwnerSubscriptionsSubscribers: React.FC<
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map(subscriber => (
+                {rows.map(subscriber => (
                   <tr
                     key={subscriber.id}
                     className="cursor-pointer border-b border-white/5 transition-colors last:border-0 hover:bg-white/[0.03]"
-                    onClick={() => openDetail(subscriber.id)}
+                    onClick={() => openDetail(subscriber)}
                   >
                     <td className="px-4 py-2.5 align-middle">
                       <p className="text-sm font-semibold tracking-tight text-white">
@@ -436,6 +388,52 @@ export const OwnerSubscriptionsSubscribers: React.FC<
           </div>
         </>
       )}
+
+      {showPager ? (
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <p className="text-sm text-zinc-500">
+            {pageStart}–{pageEnd} of {total}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={offset === 0}
+              onClick={() =>
+                setOffset(current =>
+                  Math.max(0, current - OWNER_SUBSCRIBER_PAGE_SIZE)
+                )
+              }
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={offset + OWNER_SUBSCRIBER_PAGE_SIZE >= total}
+              onClick={() =>
+                setOffset(current => current + OWNER_SUBSCRIBER_PAGE_SIZE)
+              }
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <OwnerSubscriberPreviewDrawer
+        subscriber={selected}
+        planId={selected?.planId || planIdFilter || ''}
+        planName={selected?.planName || 'Plan'}
+        isOpen={selected != null}
+        onClose={() => setSelected(null)}
+        onUpdated={updated => {
+          setSelected(updated);
+          setReloadKey(current => current + 1);
+        }}
+      />
     </div>
   );
 };

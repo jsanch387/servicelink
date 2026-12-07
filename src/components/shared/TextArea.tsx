@@ -90,7 +90,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
             }`}
           >
             {footerStart != null ? (
-              <div className="flex items-center min-w-0 -ml-1 -mt-0.5">
+              <div className="flex w-full min-w-0 items-center -ml-1 -mt-0.5">
                 {footerStart}
               </div>
             ) : null}

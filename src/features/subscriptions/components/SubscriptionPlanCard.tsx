@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, FilterPills, GlassCard } from '@/components/shared';
+import { Button, GlassCard } from '@/components/shared';
 import type { PublicBookingFlowLocale } from '@/constants/routes';
 import { useServiceDescriptionClamp } from '@/features/business-profile/hooks/useServiceDescriptionClamp';
 import { SERVICE_CARD_DESCRIPTION_CLAMP_CLASS } from '@/features/business-profile/utils/serviceDescriptionDisplay';
@@ -8,18 +8,17 @@ import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import React, { useMemo, useState } from 'react';
 import type { CustomerSubscriptionPlan } from '../types/customerSubscriptionPlan';
 import {
-  formatCadenceOptionLabel,
   formatCadencePriceSuffix,
   formatSubscriptionPriceCents,
-  getDefaultCadenceOption,
+  lowestPlanPrice,
 } from '../utils/formatSubscriptionPrice';
 import { planDescriptionForDisplay } from '../utils/planDescription';
 
 interface SubscriptionPlanCardProps {
   plan: CustomerSubscriptionPlan;
   bookingFlowLocale?: PublicBookingFlowLocale;
-  /** Pure UI for now — wire to enroll/checkout later. */
-  onSubscribe?: (planId: string, cadenceOptionId: string) => void;
+  /** Opens the subscribe flow. The price is chosen there. */
+  onSubscribe?: (planId: string) => void;
   /** Owner preview (e.g. plan-ready screen) — hide subscribe CTA. */
   preview?: boolean;
 }
@@ -31,9 +30,9 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
   preview = false,
 }) => {
   const ui = publicBookingUi(bookingFlowLocale);
-  const defaultOption = getDefaultCadenceOption(plan.cadenceOptions);
-  const [selectedCadenceId, setSelectedCadenceId] = useState(
-    defaultOption?.id ?? ''
+  const lowestOption = useMemo(
+    () => lowestPlanPrice(plan.cadenceOptions) ?? undefined,
+    [plan.cadenceOptions]
   );
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
@@ -42,30 +41,19 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
     useServiceDescriptionClamp(description, isDescriptionExpanded);
   const showDescriptionToggle = isTruncatable || isDescriptionExpanded;
 
-  const selectedOption = useMemo(
-    () =>
-      plan.cadenceOptions.find(option => option.id === selectedCadenceId) ??
-      defaultOption,
-    [plan.cadenceOptions, selectedCadenceId, defaultOption]
-  );
+  const multiple = plan.cadenceOptions.length > 1;
+  const pricedOption = multiple
+    ? lowestOption
+    : (plan.cadenceOptions[0] ?? lowestOption);
+  const showStartingAt = multiple && Boolean(pricedOption);
 
-  const showCadencePicker = plan.cadenceOptions.length > 1;
-
-  const cadencePillOptions = useMemo(
-    () =>
-      plan.cadenceOptions.map(option => ({
-        id: option.id,
-        label: formatCadenceOptionLabel(option, bookingFlowLocale),
-      })),
-    [plan.cadenceOptions, bookingFlowLocale]
-  );
-
-  const price = selectedOption
-    ? formatSubscriptionPriceCents(selectedOption.priceCents, bookingFlowLocale)
+  const price = pricedOption
+    ? formatSubscriptionPriceCents(pricedOption.priceCents, bookingFlowLocale)
     : ui.subscriptions.contactForPrice;
-  const priceSuffix = selectedOption
-    ? formatCadencePriceSuffix(selectedOption, bookingFlowLocale)
-    : '';
+  const priceSuffix =
+    pricedOption && !showStartingAt
+      ? formatCadencePriceSuffix(pricedOption, bookingFlowLocale)
+      : '';
 
   return (
     <GlassCard
@@ -80,14 +68,14 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
     >
       <div className="flex h-full flex-col p-5 sm:p-6">
         <div
-          className={`flex items-start justify-between gap-3 ${
-            showCadencePicker
-              ? 'mb-1.5'
-              : description.trim() || plan.isPopular
-                ? 'mb-4'
-                : preview
-                  ? ''
-                  : 'mb-5'
+          className={`flex justify-between gap-3 ${
+            showStartingAt ? 'items-center' : 'items-start'
+          } ${
+            description.trim() || plan.isPopular
+              ? 'mb-4'
+              : preview
+                ? ''
+                : 'mb-5'
           }`}
         >
           <div className="min-w-0 flex-1 pr-1">
@@ -100,8 +88,25 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
               </span>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-baseline gap-1 tabular-nums">
-            <span className="text-2xl font-semibold tracking-tight text-white sm:text-[1.75rem]">
+          <div
+            className={`flex shrink-0 tabular-nums ${
+              showStartingAt
+                ? 'flex-col items-end gap-0.5'
+                : 'items-baseline gap-1.5'
+            }`}
+          >
+            {showStartingAt ? (
+              <span className="text-xs font-medium leading-none text-zinc-500">
+                {ui.serviceCard.startingAt}
+              </span>
+            ) : null}
+            <span
+              className={`font-semibold tracking-tight text-white ${
+                showStartingAt
+                  ? 'text-xl leading-none'
+                  : 'text-2xl sm:text-[1.75rem]'
+              }`}
+            >
               {price}
             </span>
             {priceSuffix ? (
@@ -111,22 +116,6 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
             ) : null}
           </div>
         </div>
-
-        {showCadencePicker ? (
-          <div className={description.trim() || !preview ? 'mb-4' : ''}>
-            <p className="mb-2 text-xs font-medium text-zinc-500">
-              {ui.subscriptions.cadencePickerLabel}
-            </p>
-            <FilterPills
-              options={cadencePillOptions}
-              value={selectedCadenceId}
-              onChange={setSelectedCadenceId}
-              ariaLabel={ui.subscriptions.cadencePickerAriaLabel}
-              compactOnMobile
-              size={preview ? 'sm' : 'md'}
-            />
-          </div>
-        ) : null}
 
         {description.trim() ? (
           <div className={preview ? '' : 'mb-3'}>
@@ -159,13 +148,13 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
           <div className="mt-auto pt-1">
             <Button
               type="button"
-              variant={plan.isPopular ? 'inverse' : 'outline'}
+              variant="primary"
               size="sm"
               fullWidth
-              disabled={!selectedOption}
+              disabled={!pricedOption}
               onClick={() => {
-                if (!selectedOption) return;
-                onSubscribe?.(plan.id, selectedOption.id);
+                if (!pricedOption) return;
+                onSubscribe?.(plan.id);
               }}
             >
               {ui.subscriptions.subscribeCta}

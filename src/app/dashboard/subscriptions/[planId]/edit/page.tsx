@@ -13,12 +13,20 @@ export const dynamic = 'force-dynamic';
 
 interface EditSubscriptionPlanPageProps {
   params: Promise<{ planId: string }>;
+  searchParams: Promise<{ step?: string | string[] }>;
 }
 
 export default async function EditSubscriptionPlanPage({
   params,
+  searchParams,
 }: EditSubscriptionPlanPageProps) {
   const { planId } = await params;
+  const query = await searchParams;
+  const stepParam = Array.isArray(query.step) ? query.step[0] : query.step;
+  const initialStep =
+    stepParam === 'pricing' || stepParam === 'description'
+      ? stepParam
+      : undefined;
   const supabase = await createSupabaseServerClient();
 
   const {
@@ -76,6 +84,7 @@ export default async function EditSubscriptionPlanPage({
     <CreateSubscriptionPlanPage
       mode="edit"
       initialPlan={plan}
+      initialStep={initialStep}
       salesTaxEnabled={shopTax.taxEnabled}
       salesTaxRateBps={shopTax.taxRateBps}
     />

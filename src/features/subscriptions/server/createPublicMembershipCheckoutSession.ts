@@ -29,6 +29,7 @@ import {
   parseMembershipFirstVisitTime,
 } from './parseMembershipFirstVisit';
 import { ensureMembershipPriceIncludesShopTax } from './ensureMembershipPriceTax';
+import { visitDurationForMembershipPrice } from './membershipOptionDuration';
 import { membershipPlansOf } from './membershipTablesQuery';
 
 type PlanRow = {
@@ -266,11 +267,16 @@ export async function createPublicMembershipCheckoutSession(
     };
   }
 
-  const visitDurationMinutes =
+  const planVisitMinutes =
     typeof plan.visit_duration_minutes === 'number' &&
     plan.visit_duration_minutes >= 30
       ? plan.visit_duration_minutes
       : MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT;
+  const visitDurationMinutes = await visitDurationForMembershipPrice(
+    supabase,
+    priceId,
+    planVisitMinutes
+  );
 
   const slotCheck = await checkMaintenanceAnchorAgainstCalendar(supabase, {
     businessId,

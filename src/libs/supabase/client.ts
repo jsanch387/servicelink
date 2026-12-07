@@ -873,6 +873,7 @@ export type Database = {
           tax_cents: number;
           currency: string;
           is_default: boolean;
+          price_option_id: string | null;
           stripe_price_id: string | null;
           created_at: string;
           updated_at: string;
@@ -888,6 +889,7 @@ export type Database = {
           tax_cents?: number;
           currency?: string;
           is_default?: boolean;
+          price_option_id?: string | null;
           stripe_price_id?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -903,7 +905,41 @@ export type Database = {
           tax_cents?: number;
           currency?: string;
           is_default?: boolean;
+          price_option_id?: string | null;
           stripe_price_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      /** Named prices on a plan (Truck, Sedan). Absent for one-price plans. */
+      membership_plan_price_options: {
+        Row: {
+          id: string;
+          plan_id: string;
+          business_id: string;
+          name: string;
+          visit_duration_minutes: number;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          plan_id: string;
+          business_id: string;
+          name: string;
+          visit_duration_minutes: number;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          plan_id?: string;
+          business_id?: string;
+          name?: string;
+          visit_duration_minutes?: number;
+          sort_order?: number;
           created_at?: string;
           updated_at?: string;
         };
