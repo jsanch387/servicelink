@@ -73,7 +73,7 @@ business_profiles
 
 **Purpose:** One row per billing cadence on a plan (e.g. weekly $49, monthly $159). Shape matches Stripe Price recurring fields.
 
-**Used by:** Create/update plan APIs, public cards (price + cadence pills), Stripe Price sync / Checkout via `stripe_price_id`.
+**Used by:** Create/update plan APIs, owner price table, public cards, Stripe Price sync / Checkout via `stripe_price_id`. A public card with one price shows that amount and cadence. A card with several prices shows “Starting at” and the lowest `price_cents`. The customer picks the price in the subscribe flow, not on the card.
 
 ### Columns
 
@@ -88,7 +88,7 @@ business_profiles
 | `tax_rate_bps`    | `integer`     | no       | `0`                 | Shop rate when this price was last saved. 825 = 8.25%. Cap 2500       |
 | `tax_cents`       | `integer`     | no       | `0`                 | Tax on top of `price_cents`. Stripe charges `price_cents + tax_cents` |
 | `currency`        | `text`        | no       | `'usd'`             | Lowercase ISO currency                                                |
-| `is_default`      | `boolean`     | no       | `false`             | Pre-selected cadence on public card; first option on create           |
+| `is_default`      | `boolean`     | no       | `false`             | First price on create. Public cards use the lowest price, not this flag. |
 | `price_option_id` | `uuid`        | yes      | null                | Null on a one-price plan. Set when this row belongs to a named option |
 | `stripe_price_id` | `text`        | yes      | null                | Stripe Price on Connect (`price_…`). Set on create/edit sync          |
 | `created_at`      | `timestamptz` | no       | `now()`             | Created                                                               |
@@ -96,7 +96,7 @@ business_profiles
 
 ### Constraints
 
-- **One price per schedule when there is no option:** unique `(plan_id, interval_unit, interval_count)` WHERE `price_option_id IS NULL`. This is every plan that exists today.
+- **One price per schedule when there is no option:** unique `(plan_id, interval_unit, interval_count)` WHERE `price_option_id IS NULL`.
 - **One price per option per schedule:** unique `(plan_id, price_option_id, interval_unit, interval_count)` WHERE `price_option_id IS NOT NULL`.
 - **Same plan:** `(price_option_id, plan_id, business_id)` → `membership_plan_price_options (id, plan_id, business_id)` ON DELETE RESTRICT. A null `price_option_id` is not checked. An option cannot be deleted while a price row still points at it.
 
@@ -148,7 +148,7 @@ Same owner rule as `membership_plan_prices`: authenticated SELECT / INSERT / UPD
 | Owner deletes plan              | Sets `membership_plans.deleted_at`. Price rows remain (orphaned from UI). |
 | Owner removes a cadence on edit | **Hard-deletes** that `membership_plan_prices` row                        |
 | Create fails after plan insert  | Plan row **hard-deleted** (rollback)                                      |
-| Active subscribers (future)     | Soft-delete **blocked** (HTTP 409); see `deleteMembershipPlanForBusiness` |
+| Plan still has active subscribers | Soft-delete **blocked** (HTTP 409); see `deleteMembershipPlanForBusiness` |
 
 ---
 
@@ -208,7 +208,7 @@ No anon/public policies. Public booking-link reads use the **admin / service-rol
 | Column              | Table                    | Filled when                                                                                                                      |
 | ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `stripe_product_id` | `membership_plans`       | Create/edit via `syncMembershipPlanStripeCatalog` on Connect                                                                     |
-| `stripe_price_id`   | `membership_plan_prices` | Same sync — one Price per cadence. A named option will be one Price per option and cadence once the app writes `price_option_id` |
+| `stripe_price_id`   | `membership_plan_prices` | Same sync — one Price per row. A named option is one Price per option and cadence. |
 
 Metadata on Stripe objects: `membership_plan_id`, `business_id`, and on Prices also `membership_plan_price_id`.
 

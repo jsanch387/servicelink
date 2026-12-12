@@ -85,11 +85,38 @@ Constants: `API_ROUTES.MEMBERSHIPS`, `MEMBERSHIPS_PLANS`, `MEMBERSHIPS_PLAN(id)`
 Validated by `parseMembershipPlanWriteBody`:
 
 - `name` required
-- `visitDurationMinutes` required: 30–630, multiples of 30 (defaults to 60 if omitted)
-- ≥1 cadence; offered pairs only: week/1, week/2, month/1, month/3, month/6; `priceCents` > 0
-- No duplicate `(intervalUnit, intervalCount)` pairs
+- `visitDurationMinutes` 30–630, multiples of 30 (defaults to 60 if omitted). Named prices use each option’s own duration; the plan field is set from the first option.
+- Offered pairs only: week/1, week/2, month/1, month/3, month/6; `priceCents` > 0
+- A one-price plan sends `cadenceOptions` and omits `priceOptions` (or sends `[]`). The same schedule cannot appear twice. `price_option_id` stays null.
+- A named-price plan sends a non-empty `priceOptions` array and ignores `cadenceOptions`. Each option has a name, its own visit length, and one or more schedules. The same schedule can exist on two different options. A name cannot repeat on the plan.
 
-Named prices use `priceOptions` instead of `cadenceOptions`. Each option has a name, its own visit length, and one or more schedules. `price_option_id` on the price row points at `membership_plan_price_options`. One-price saves still send only `cadenceOptions` and leave `price_option_id` null. A name cannot repeat on the same plan. Removing a price that still has subscribers is blocked.
+```json
+{
+  "name": "Maintenance",
+  "description": "Choose a size.",
+  "visitDurationMinutes": 60,
+  "priceOptions": [
+    {
+      "id": "existing-option-uuid",
+      "name": "Small car",
+      "visitDurationMinutes": 60,
+      "prices": [
+        { "intervalUnit": "week", "intervalCount": 2, "priceCents": 6000 },
+        { "intervalUnit": "month", "intervalCount": 1, "priceCents": 10000 }
+      ]
+    },
+    {
+      "name": "Truck",
+      "visitDurationMinutes": 120,
+      "prices": [
+        { "intervalUnit": "month", "intervalCount": 1, "priceCents": 15000 }
+      ]
+    }
+  ]
+}
+```
+
+`id` on an option is the existing `membership_plan_price_options.id`. Omit it, or send a non-UUID, to insert a new option. Mobile create, edit, and delete: [mobile-subscriptions-plan-write.md](../../../../../docs/contracts/mobile-subscriptions-plan-write.md).
 
 ---
 
@@ -112,17 +139,17 @@ If price insert **or** Stripe sync fails → plan row **hard-deleted** (cascade 
 | Destination | Behavior                                                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Plan row    | Update name / description (full copy) / `visit_duration_minutes` (always allowed)                                          |
-| Prices      | Match by `interval_unit:interval_count`; update cents + default; **insert** new cadences; **hard-delete** removed cadences |
-| Stripe      | Re-sync Product; new Price when amount/interval no longer matches; archive removed cadence Prices (best-effort)            |
+| Prices      | One-price plans match by `interval_unit:interval_count`. Named prices match by option id + schedule. **Insert** new prices; **hard-delete** removed prices. Renaming an option updates that option’s visit length for every schedule on it. |
+| Stripe      | Re-sync Product; new Price when amount/interval no longer matches; archive the old Price (best-effort). Duration-only edits do not create a new Price. |
 
 **Subscriber safety (edit):**
 
 | Change                     | If customers subscribed                                                                            |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
 | Name / description         | Allowed (Stripe Product updated)                                                                   |
-| Add cadence                | Allowed                                                                                            |
-| Change amount on a cadence | Allowed — new Stripe Price for **new** checkouts; existing Stripe Subscribers keep their old Price |
-| Remove a cadence           | **Blocked** if that price row has active subscribers (`countActivePriceSubscribers`)               |
+| Add a price                | Allowed                                                                                            |
+| Change amount or schedule  | Allowed — new Stripe Price for **new** checkouts; existing subscribers keep the Price they already pay |
+| Remove a price             | **Blocked** if that price row has active subscribers (`countActivePriceSubscribers`)               |
 
 If Stripe sync fails after DB update → API returns error (owner can retry edit).
 
@@ -166,34 +193,46 @@ Called from `src/app/[business-slug]/page.tsx` → `BusinessProfileView` → `Pu
 ### Create
 
 ```
-/subscriptions → /new
-  wizard: name → pricing (one price, or a price for each option) → description
+/dashboard/subscriptions → Create a plan → /new
+  wizard: name → pricing (one price, or named options) → description
   POST /api/memberships/plans
-  success screen → list (refresh)
+  success screen → list
 ```
 
-Component: `CreateSubscriptionPlanPage` (`mode: 'create'`).
+Component: `CreateSubscriptionPlanPage`.
 
-### Edit
+### Plan detail
 
 ```
-/subscriptions/[planId] → Edit → /edit
-  hydrate textarea from `description`
-  PATCH /api/memberships/plans/[planId]
-  → detail
+/dashboard/subscriptions/[planId]
+  crumbs: Subscriptions / {plan name}
+  prices table: add, edit, or delete one price (AddPlanPriceModal)
+  Edit plan → side drawer for name + description only
+  overflow menu → Delete plan
+  Subscribers card → /dashboard/subscriptions/[planId]/subscribers
 ```
 
-Same wizard (`mode: 'edit'`).
+Price edits `PATCH` the full plan body from `planDetailPrices.ts`. Name and description use the same PATCH without changing prices.
 
 ### Delete
 
 ```
 Plan detail → Delete → DeleteMembershipPlanModal
   DELETE /api/memberships/plans/[planId]
-  toast → /subscriptions
+  toast → /dashboard/subscriptions
 ```
 
-Errors (e.g. future “has subscribers”) show inside the modal.
+If the plan still has active subscribers, delete is blocked and the modal explains that.
+
+### Subscribers
+
+```
+Plan card → this plan’s subscribers (Active / Canceled, 20 per page)
+Subscribers tab → every plan
+Row → side panel (not the old full page)
+```
+
+The panel loads `GET /api/memberships/subscribers/:id`. It shows the vehicle saved when they subscribed, visit actions (Book visit, Send schedule link, View appointment), summary, notes (`save_notes`), and cancel. List rows do not include address, vehicle, or total spend. Those arrive with the detail request.
 
 ---
 
@@ -201,13 +240,20 @@ Errors (e.g. future “has subscribers”) show inside the modal.
 
 ```
 Booking link → Subscriptions tab
-  → SubscriptionPlanCard (price, cadences, description)
-  → Subscribe → `/{slug}/subscribe` (explainer + first visit date)
-  → Continue
+  → SubscriptionPlanCard
+       one price: amount + cadence suffix (for example $150/3mo)
+       several prices: "Starting at" + the lowest priceCents, no suffix, no schedule pills
+  → Subscribe → `/{slug}/subscribe?planId=`
+       How it works
+       → Choose a price (skipped when the plan has one price)
+       → Contact
+       → Vehicle, plus address when the shop is not shop-only
+       → First visit
+       → Review (shop visits show the shop address; mobile visits show the address they entered)
        → POST /api/public/memberships/checkout
        → Stripe Checkout (mode: subscription) on Connect account
        → return /{slug}?membershipCheckout=success&planId&priceId&session_id
-       → EchoBars loading → PublicMembershipSubscribeSuccess (server-rendered; no profile flash)
+       → PublicMembershipSubscribeSuccess
        → Done → /{slug}?tab=subscriptions
        → cancel → profile + toast warning
 ```
@@ -215,7 +261,7 @@ Booking link → Subscriptions tab
 Body: `{ businessSlug, planId, priceId, firstVisitDate, firstVisitTime, agreedToNotifications?, …service details }`  
 (`priceId` = `membership_plan_prices.id`; date `YYYY-MM-DD`; time `HH:mm`).  
 Requires published plan, `stripe_price_id`, Pro + rollout + payments enabled + Connect ready.  
-Server loads `visit_duration_minutes` from the plan, re-checks the calendar slot, and stores visit fields on Checkout session metadata. Contact step collects SMS consent (default on); `smsOptIn` is stored on session/subscription metadata and copied into `customer_memberships.metadata`, and written to **`customers.sms_opt_in`** when the CRM customer is upserted (first visit booking). Customer membership SMS prefers `customers.sms_opt_in`, with membership metadata as fallback.
+Visit length for the calendar and the first booking comes from the selected price’s option when that option has one; otherwise from the plan. The server re-checks the slot and stores the visit on Checkout session metadata. Contact step collects SMS consent (default on); `smsOptIn` is stored on session/subscription metadata and copied into `customer_memberships.metadata`, and written to **`customers.sms_opt_in`** when the CRM customer is upserted (first visit booking). Customer membership SMS prefers `customers.sms_opt_in`, with membership metadata as fallback.
 
 **Webhook (live):** Connect `/api/stripe/webhook-connect` → `customer_memberships` + first-visit `bookings` row (`ensureMembershipInitialBooking`) + `membership_events` (+ invoices on `invoice.paid` / `invoice.payment_failed`). Required Stripe event types: [`CONNECT_WEBHOOK_EVENTS.md`](../../../app/api/stripe/CONNECT_WEBHOOK_EVENTS.md).
 
@@ -326,8 +372,8 @@ On create/edit (`syncMembershipPlanStripeCatalog` via `getStripeConnectClient`):
 
 1. Resolve Connect account from `payment_accounts`
 2. Create or update Stripe **Product** → `membership_plans.stripe_product_id`
-3. Create Stripe **Price** per cadence (or a new Price if the pre-tax amount, tax, or interval changed). `unit_amount` is `price_cents + tax_cents`. Existing subscriptions keep their old Price. → `membership_plan_prices.stripe_price_id`
-4. Removed cadences: archive old Stripe Price (`active: false`) best-effort, then hard-delete DB row
+3. Create Stripe **Price** per price row (one-price cadence, or one Price per named option and cadence). A new Price is created when the pre-tax amount, tax, or interval no longer matches. `unit_amount` is `price_cents + tax_cents`. Existing subscriptions keep their old Price. → `membership_plan_prices.stripe_price_id`
+4. Removed prices: archive the old Stripe Price (`active: false`) best-effort, then hard-delete the DB row
 
 ## Checkout + Connect webhook (live)
 
