@@ -93,17 +93,17 @@ On **create**, omit every `id`. The server assigns option ids and price ids.
 
 On **edit**, `id` is the existing `priceOptions[].id` from the last plan response. Omit it to add an option. A non-UUID is treated as a new option.
 
-| Field                                 | Type   | Required                         | Notes                                                                 |
-| ------------------------------------- | ------ | -------------------------------- | --------------------------------------------------------------------- |
-| `name`                                | string | Yes                              | Trimmed. Empty is rejected.                                           |
-| `description`                         | string | No                               | Shown on the booking link. Omit or send `""`.                         |
-| `visitDurationMinutes`                | int    | One-price plans                  | 30–630, multiple of 30. Omitted becomes 60.                           |
-| `cadenceOptions`                      | array  | Yes when `priceOptions` is empty | At least one schedule.                                                |
-| `priceOptions`                        | array  | Named prices                     | Non-empty. The save is then a named-price plan.                       |
-| `priceOptions[].id`                   | string | Edit only                        | Existing option UUID. Omitted on create and on a new option.          |
-| `priceOptions[].name`                 | string | Yes                              | Unique on the plan after trim, compared case-insensitively.           |
-| `priceOptions[].visitDurationMinutes` | int    | Yes                              | 30–630, multiple of 30. Used for every visit on that option.          |
-| `priceOptions[].prices`               | array  | Yes                              | At least one schedule. Same fields as a `cadenceOptions` row.         |
+| Field                                 | Type   | Required                         | Notes                                                         |
+| ------------------------------------- | ------ | -------------------------------- | ------------------------------------------------------------- |
+| `name`                                | string | Yes                              | Trimmed. Empty is rejected.                                   |
+| `description`                         | string | No                               | Shown on the booking link. Omit or send `""`.                 |
+| `visitDurationMinutes`                | int    | One-price plans                  | 30–630, multiple of 30. Omitted becomes 60.                   |
+| `cadenceOptions`                      | array  | Yes when `priceOptions` is empty | At least one schedule.                                        |
+| `priceOptions`                        | array  | Named prices                     | Non-empty. The save is then a named-price plan.               |
+| `priceOptions[].id`                   | string | Edit only                        | Existing option UUID. Omitted on create and on a new option.  |
+| `priceOptions[].name`                 | string | Yes                              | Unique on the plan after trim, compared case-insensitively.   |
+| `priceOptions[].visitDurationMinutes` | int    | Yes                              | 30–630, multiple of 30. Used for every visit on that option.  |
+| `priceOptions[].prices`               | array  | Yes                              | At least one schedule. Same fields as a `cadenceOptions` row. |
 
 For a named-price save, the plan’s stored visit length is the **first option’s** duration. Each option still keeps its own duration.
 
@@ -134,22 +134,22 @@ If the price insert or the Stripe sync fails, the new plan row is deleted.
 
 ### Errors
 
-| Status | When |
-| ------ | ---- |
-| `400` | Missing name, bad duration, no prices, unknown schedule, bad price, duplicate option name, or the same schedule twice where it is not allowed. Body: `{ "success": false, "error": "..." }`. Unknown schedule: `"That schedule is not available."` Connect missing or Stripe sync failed is also `400`. |
-| `401` | Missing or invalid session. |
-| `403` | Not allowed to manage billing, subscriptions are not ready, or `businessId` does not match this owner. |
-| `500` | `{ "success": false, "error": "Failed to create plan" }`. |
+| Status | When                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | Missing name, bad duration, no prices, unknown schedule, bad price, duplicate option name, or the same schedule twice where it is not allowed. Body: `{ "success": false, "error": "..." }`. Unknown schedule: `"That schedule is not available."` Connect missing or Stripe sync failed is also `400`. |
+| `401`  | Missing or invalid session.                                                                                                                                                                                                                                                                             |
+| `403`  | Not allowed to manage billing, subscriptions are not ready, or `businessId` does not match this owner.                                                                                                                                                                                                  |
+| `500`  | `{ "success": false, "error": "Failed to create plan" }`.                                                                                                                                                                                                                                               |
 
 ---
 
 ## Edit
 
-|             |                                                     |
-| ----------- | --------------------------------------------------- |
-| **Method**  | `PATCH`                                             |
-| **Path**    | `/api/memberships/plans/{planId}`                   |
-| **Example** | `https://<host>/api/memberships/plans/<plan uuid>`  |
+|             |                                                    |
+| ----------- | -------------------------------------------------- |
+| **Method**  | `PATCH`                                            |
+| **Path**    | `/api/memberships/plans/{planId}`                  |
+| **Example** | `https://<host>/api/memberships/plans/<plan uuid>` |
 
 `{planId}` is `membership_plans.id`.
 
@@ -157,10 +157,10 @@ Send the **full** plan you want to keep: name, description, and every price. Pri
 
 ### How a price is kept
 
-| Plan | Match |
-| ---- | ----- |
-| One price | `intervalUnit` + `intervalCount`. There are no price ids in the body. |
-| Named prices | Option `id` + `intervalUnit` + `intervalCount`. |
+| Plan         | Match                                                                 |
+| ------------ | --------------------------------------------------------------------- |
+| One price    | `intervalUnit` + `intervalCount`. There are no price ids in the body. |
+| Named prices | Option `id` + `intervalUnit` + `intervalCount`.                       |
 
 A match updates `priceCents` on the **same** `membership_plan_prices` row. Subscribers stay on `plan_price_id` and keep `amount_cents`. If the amount, interval, or tax no longer matches the Stripe Price, the server archives the old Price and creates a new one for **new** checkouts.
 
@@ -193,23 +193,23 @@ Same `plan` shape as create. `activeSubscriberCount` is the live count. If Strip
 
 ### Errors
 
-| Status | When |
-| ------ | ---- |
-| `400` | Same validation as create, a price removal that still has subscribers, or Stripe sync failed. `{ "success": false, "error": "..." }`. |
-| `401` | Missing or invalid session. |
-| `403` | Same as create. |
-| `404` | `{ "success": false, "error": "Plan not found." }` |
-| `500` | `{ "success": false, "error": "Failed to update plan" }`. |
+| Status | When                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | Same validation as create, a price removal that still has subscribers, or Stripe sync failed. `{ "success": false, "error": "..." }`. |
+| `401`  | Missing or invalid session.                                                                                                           |
+| `403`  | Same as create.                                                                                                                       |
+| `404`  | `{ "success": false, "error": "Plan not found." }`                                                                                    |
+| `500`  | `{ "success": false, "error": "Failed to update plan" }`.                                                                             |
 
 ---
 
 ## Delete
 
-|             |                                                     |
-| ----------- | --------------------------------------------------- |
-| **Method**  | `DELETE`                                            |
-| **Path**    | `/api/memberships/plans/{planId}`                   |
-| **Example** | `https://<host>/api/memberships/plans/<plan uuid>`  |
+|             |                                                    |
+| ----------- | -------------------------------------------------- |
+| **Method**  | `DELETE`                                           |
+| **Path**    | `/api/memberships/plans/{planId}`                  |
+| **Example** | `https://<host>/api/memberships/plans/<plan uuid>` |
 
 No required body. Optional `{ "businessId": "..." }` is checked the same way as create and edit.
 
@@ -227,14 +227,14 @@ Stripe Product and Prices are archived when Connect is available (`active: false
 
 ### Errors
 
-| Status | When |
-| ------ | ---- |
-| `400` | Missing plan id, or the soft-delete update failed. |
-| `401` | Missing or invalid session. |
-| `403` | Same as create. |
-| `404` | `{ "success": false, "error": "Plan not found.", "code": "not_found" }` |
-| `409` | `{ "success": false, "error": "This plan still has 2 active subscribers. Move or cancel them before deleting.", "code": "has_subscribers" }` |
-| `500` | `{ "success": false, "error": "Failed to delete plan" }`. |
+| Status | When                                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | Missing plan id, or the soft-delete update failed.                                                                                           |
+| `401`  | Missing or invalid session.                                                                                                                  |
+| `403`  | Same as create.                                                                                                                              |
+| `404`  | `{ "success": false, "error": "Plan not found.", "code": "not_found" }`                                                                      |
+| `409`  | `{ "success": false, "error": "This plan still has 2 active subscribers. Move or cancel them before deleting.", "code": "has_subscribers" }` |
+| `500`  | `{ "success": false, "error": "Failed to delete plan" }`.                                                                                    |
 
 ---
 

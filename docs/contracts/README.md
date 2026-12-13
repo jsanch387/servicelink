@@ -8,7 +8,7 @@ Read first, then writes in the order an owner typically uses them.
 
 | Doc                                                                                        | What it covers                                                             |
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| [mobile-subscriptions-plan-write.md](./mobile-subscriptions-plan-write.md)                 | Create, edit, and delete a plan: one price or named prices                |
+| [mobile-subscriptions-plan-write.md](./mobile-subscriptions-plan-write.md)                 | Create, edit, and delete a plan: one price or named prices                 |
 | [mobile-subscriptions-phase1-data.md](./mobile-subscriptions-phase1-data.md)               | Plans + subscribers: tables, SELECT, mapped UI fields                      |
 | [mobile-subscriptions-period-visit.md](./mobile-subscriptions-period-visit.md)             | `visitStatus` (needs visit / scheduled / complete)                         |
 | [mobile-subscriptions-owner-book-visit.md](./mobile-subscriptions-owner-book-visit.md)     | Owner books a covered visit (`POST /api/public/bookings` + `membershipId`) |

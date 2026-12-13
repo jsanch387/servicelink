@@ -53,10 +53,7 @@ export async function updateMembershipPlanForBusiness(
   if (!name) {
     return { ok: false, error: 'Plan name is required.' };
   }
-  if (
-    !(input.priceOptions ?? []).length &&
-    !input.cadenceOptions.length
-  ) {
+  if (!(input.priceOptions ?? []).length && !input.cadenceOptions.length) {
     return { ok: false, error: 'Add at least one pricing option.' };
   }
 

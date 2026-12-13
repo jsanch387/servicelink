@@ -136,20 +136,20 @@ If price insert **or** Stripe sync fails → plan row **hard-deleted** (cascade 
 
 ### Update — `updateMembershipPlanForBusiness`
 
-| Destination | Behavior                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Plan row    | Update name / description (full copy) / `visit_duration_minutes` (always allowed)                                          |
+| Destination | Behavior                                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan row    | Update name / description (full copy) / `visit_duration_minutes` (always allowed)                                                                                                                                                           |
 | Prices      | One-price plans match by `interval_unit:interval_count`. Named prices match by option id + schedule. **Insert** new prices; **hard-delete** removed prices. Renaming an option updates that option’s visit length for every schedule on it. |
-| Stripe      | Re-sync Product; new Price when amount/interval no longer matches; archive the old Price (best-effort). Duration-only edits do not create a new Price. |
+| Stripe      | Re-sync Product; new Price when amount/interval no longer matches; archive the old Price (best-effort). Duration-only edits do not create a new Price.                                                                                      |
 
 **Subscriber safety (edit):**
 
-| Change                     | If customers subscribed                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------- |
-| Name / description         | Allowed (Stripe Product updated)                                                                   |
-| Add a price                | Allowed                                                                                            |
-| Change amount or schedule  | Allowed — new Stripe Price for **new** checkouts; existing subscribers keep the Price they already pay |
-| Remove a price             | **Blocked** if that price row has active subscribers (`countActivePriceSubscribers`)               |
+| Change                    | If customers subscribed                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Name / description        | Allowed (Stripe Product updated)                                                                       |
+| Add a price               | Allowed                                                                                                |
+| Change amount or schedule | Allowed — new Stripe Price for **new** checkouts; existing subscribers keep the Price they already pay |
+| Remove a price            | **Blocked** if that price row has active subscribers (`countActivePriceSubscribers`)                   |
 
 If Stripe sync fails after DB update → API returns error (owner can retry edit).
 
