@@ -172,6 +172,7 @@ export function mapCustomerMembershipToOwnerSubscriber(
     phone: row.customer_phone?.trim() || undefined,
     customerId: row.customer_id?.trim() || null,
     planId: row.plan_id?.trim() || '',
+    planPriceId: row.plan_price_id?.trim() || null,
     planName: planName.trim() || 'Plan',
     planRemoved: Boolean(extras?.planRemoved),
     visitDurationMinutes:

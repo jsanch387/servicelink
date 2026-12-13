@@ -1,8 +1,9 @@
 'use client';
 
+import { ROUTES } from '@/constants/routes';
+import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import type {
-  OwnerSubscriber,
   OwnerSubscriptionPlan,
   OwnerSubscriptionsListTab,
 } from '../types/ownerSubscriptionPlan';
@@ -13,14 +14,25 @@ interface OwnerSubscriptionsPlanListProps {
   plans: OwnerSubscriptionPlan[];
   /** When false (Pro paused), hide create / catalog writes. */
   catalogWritable?: boolean;
-  /** Prefetched business subscribers — Subscribers tab skips client fetch. */
-  initialSubscribers?: OwnerSubscriber[];
+  /** Opens the subscribers list when arriving from a plan. */
+  initialTab?: OwnerSubscriptionsListTab;
 }
 
 export const OwnerSubscriptionsPlanList: React.FC<
   OwnerSubscriptionsPlanListProps
-> = ({ plans, catalogWritable = true, initialSubscribers }) => {
-  const [tab, setTab] = useState<OwnerSubscriptionsListTab>('plans');
+> = ({ plans, catalogWritable = true, initialTab = 'plans' }) => {
+  const router = useRouter();
+  const [tab, setTab] = useState<OwnerSubscriptionsListTab>(initialTab);
+
+  const selectTab = (next: OwnerSubscriptionsListTab) => {
+    setTab(next);
+    router.replace(
+      next === 'subscribers'
+        ? ROUTES.DASHBOARD.SUBSCRIPTIONS_SUBSCRIBERS
+        : ROUTES.DASHBOARD.SUBSCRIPTIONS,
+      { scroll: false }
+    );
+  };
 
   return (
     <div className="w-full space-y-5">
@@ -36,7 +48,7 @@ export const OwnerSubscriptionsPlanList: React.FC<
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
               className={`cursor-pointer rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
                 active
                   ? 'bg-white text-black'
@@ -68,10 +80,7 @@ export const OwnerSubscriptionsPlanList: React.FC<
           </div>
         </div>
       ) : (
-        <OwnerSubscriptionsSubscribers
-          plans={plans}
-          initialSubscribers={initialSubscribers}
-        />
+        <OwnerSubscriptionsSubscribers />
       )}
     </div>
   );

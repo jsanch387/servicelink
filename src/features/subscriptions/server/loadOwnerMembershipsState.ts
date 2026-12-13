@@ -6,8 +6,10 @@ import { mapMembershipPlanToOwner } from './mapMembershipPlanRow';
 import {
   loadMembershipShopTax,
   withMembershipCadenceTax,
+  withMembershipPriceOptionsTax,
 } from './membershipSalesTax';
 import {
+  membershipPlanPriceOptionsOf,
   membershipPlanPricesOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
@@ -61,12 +63,34 @@ export async function loadOwnerMembershipsState(
     return { ok: false, error: 'Failed to load plan pricing.' };
   }
 
+  const { data: optionRows, error: optionsError } =
+    await membershipPlanPriceOptionsOf(supabase)
+      .select('*')
+      .in('plan_id', planIds)
+      .order('sort_order', { ascending: true });
+
+  if (optionsError) {
+    console.error(
+      '[loadOwnerMembershipsState] membership_plan_price_options',
+      optionsError.message
+    );
+    return { ok: false, error: 'Failed to load plan pricing.' };
+  }
+
   const pricesByPlan = new Map<string, typeof priceRows>();
   for (const price of priceRows ?? []) {
     const planId = String(price.plan_id);
     const list = pricesByPlan.get(planId) ?? [];
     list.push(price);
     pricesByPlan.set(planId, list);
+  }
+
+  const optionsByPlan = new Map<string, NonNullable<typeof optionRows>>();
+  for (const option of optionRows ?? []) {
+    const planId = String(option.plan_id);
+    const list = optionsByPlan.get(planId) ?? [];
+    list.push(option);
+    optionsByPlan.set(planId, list);
   }
 
   const activeByPlan = await countActiveSubscribersByPlan(supabase, businessId);
@@ -79,12 +103,17 @@ export async function loadOwnerMembershipsState(
         const mapped = mapMembershipPlanToOwner(
           plan,
           pricesByPlan.get(plan.id) ?? [],
-          activeByPlan.get(plan.id) ?? 0
+          activeByPlan.get(plan.id) ?? 0,
+          optionsByPlan.get(plan.id) ?? []
         );
         return {
           ...mapped,
           cadenceOptions: withMembershipCadenceTax(
             mapped.cadenceOptions,
+            shopTax
+          ),
+          priceOptions: withMembershipPriceOptionsTax(
+            mapped.priceOptions,
             shopTax
           ),
         };

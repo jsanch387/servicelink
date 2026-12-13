@@ -39,9 +39,7 @@ export type {
 export { OWNER_CADENCE_PRESETS } from './types/ownerSubscriptionPlan';
 export { getPublicProfileMembershipsApiPath } from './utils/getPublicProfileMembershipsApiPath';
 export {
-  formatBillingIntervalLabel,
   formatCadenceOptionLabel,
   formatCadencePriceSuffix,
   formatSubscriptionPriceCents,
-  getDefaultCadenceOption,
 } from './utils/formatSubscriptionPrice';

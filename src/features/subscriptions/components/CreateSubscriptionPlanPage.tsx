@@ -5,9 +5,7 @@ import {
   GlassCard,
   IconButton,
   Input,
-  PriceInput,
   TextArea,
-  TimeSelect,
   toast,
 } from '@/components/shared';
 import { API_ROUTES, ROUTES } from '@/constants/routes';
@@ -16,20 +14,13 @@ import {
   SERVICE_DESCRIPTION_MAX_LENGTH,
 } from '@/features/business-profile/utils/serviceDescriptionDisplay';
 import {
-  isValidServiceDurationHHmm,
   minutesToServiceDurationHHmm,
   serviceDurationHHmmToMinutes,
 } from '@/features/availability/utils/timeOptions';
-import {
-  ChevronLeftIcon,
-  ListBulletIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@heroicons/react/24/outline';
+import { ChevronLeftIcon, ListBulletIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { quotePublicBookingSalesTax } from '@/features/availability/booking/utils/publicBookingSalesTax';
+import React, { useCallback, useRef, useState } from 'react';
 import { MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT } from '../constants/membershipVisitDuration';
 import type { SubscriptionCadenceOption } from '../types/customerSubscriptionPlan';
 import {
@@ -38,14 +29,15 @@ import {
   type OwnerCadencePresetId,
   type OwnerSubscriptionPlan,
 } from '../types/ownerSubscriptionPlan';
-import {
-  formatCadenceOptionLabel,
-  formatCadencePriceSuffix,
-  formatSubscriptionPriceCents,
-} from '../utils/formatSubscriptionPrice';
 import { planDescriptionForDisplay } from '../utils/planDescription';
-import { MembershipTaxCaption } from './MembershipTaxCaption';
+import {
+  SubscriptionPlanPricingStep,
+  type PlanPricingMode,
+  type SubscriptionPriceOptionDraft,
+} from './SubscriptionPlanPricingStep';
 import { SubscriptionPlanReadySuccess } from './SubscriptionPlanReadySuccess';
+
+const WIZARD_STEPS = ['name', 'pricing', 'description'] as const;
 
 const CREATE_STEP_META: Record<
   CreatePlanWizardStep,
@@ -53,11 +45,11 @@ const CREATE_STEP_META: Record<
 > = {
   name: {
     title: 'Name your plan',
-    lead: 'Name it, then set how long each visit usually takes.',
+    lead: 'This is what customers see on your booking link.',
   },
-  cadence: {
-    title: 'How often',
-    lead: 'Pick a schedule, set a price, then add it as a plan option.',
+  pricing: {
+    title: 'Pricing',
+    lead: 'One price for everyone, or a price for each option.',
   },
   description: {
     title: 'Description',
@@ -71,11 +63,11 @@ const EDIT_STEP_META: Record<
 > = {
   name: {
     title: 'Edit plan name',
-    lead: 'Update the name and how long each visit takes.',
+    lead: 'Update the name customers see.',
   },
-  cadence: {
+  pricing: {
     title: 'Edit pricing',
-    lead: 'Change schedules and prices for this plan.',
+    lead: 'One price for everyone, or a price for each option.',
   },
   description: {
     title: 'Edit description',
@@ -95,9 +87,116 @@ function hydrateOptions(
   }));
 }
 
+function draftsFromPlan(
+  plan: OwnerSubscriptionPlan
+): SubscriptionPriceOptionDraft[] {
+  return (plan.priceOptions ?? []).map(option => {
+    const pricesDollars: SubscriptionPriceOptionDraft['pricesDollars'] = {};
+    for (const price of option.prices) {
+      const preset = OWNER_CADENCE_PRESETS.find(
+        item =>
+          item.intervalUnit === price.intervalUnit &&
+          item.intervalCount === price.intervalCount
+      );
+      if (!preset) continue;
+      pricesDollars[preset.id] = String(Math.round(price.priceCents / 100));
+    }
+    return {
+      id: option.id,
+      name: option.name,
+      visitDurationHHmm: minutesToServiceDurationHHmm(
+        option.visitDurationMinutes
+      ),
+      pricesDollars,
+    };
+  });
+}
+
+function priceOptionsFromDrafts(drafts: SubscriptionPriceOptionDraft[]):
+  | {
+      ok: true;
+      priceOptions: Array<{
+        id: string;
+        name: string;
+        visitDurationMinutes: number;
+        prices: Array<{
+          intervalUnit: SubscriptionCadenceOption['intervalUnit'];
+          intervalCount: number;
+          priceCents: number;
+        }>;
+      }>;
+    }
+  | { ok: false; error: string } {
+  const merged = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      visitDurationMinutes: number;
+      prices: Array<{
+        intervalUnit: SubscriptionCadenceOption['intervalUnit'];
+        intervalCount: number;
+        priceCents: number;
+      }>;
+    }
+  >();
+
+  for (const draft of drafts) {
+    const name = draft.name.trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const visitDurationMinutes = serviceDurationHHmmToMinutes(
+      draft.visitDurationHHmm
+    );
+    let entry = merged.get(key);
+    if (!entry) {
+      entry = { id: draft.id, name, visitDurationMinutes, prices: [] };
+      merged.set(key, entry);
+    } else if (entry.visitDurationMinutes !== visitDurationMinutes) {
+      return {
+        ok: false,
+        error: `${name} has two different visit lengths.`,
+      };
+    }
+
+    for (const preset of OWNER_CADENCE_PRESETS) {
+      const raw = draft.pricesDollars[preset.id];
+      if (!raw) continue;
+      const dollars = Number.parseInt(raw, 10);
+      if (!Number.isFinite(dollars) || dollars <= 0) continue;
+      const duplicate = entry.prices.some(
+        price =>
+          price.intervalUnit === preset.intervalUnit &&
+          price.intervalCount === preset.intervalCount
+      );
+      if (duplicate) {
+        return {
+          ok: false,
+          error: `${name} already has a ${preset.label.toLowerCase()} price.`,
+        };
+      }
+      entry.prices.push({
+        intervalUnit: preset.intervalUnit,
+        intervalCount: preset.intervalCount,
+        priceCents: dollars * 100,
+      });
+    }
+  }
+
+  const priceOptions = [...merged.values()].filter(
+    option => option.prices.length > 0
+  );
+  if (priceOptions.length === 0) {
+    return { ok: false, error: 'Add at least one price.' };
+  }
+  return { ok: true, priceOptions };
+}
+
 interface CreateSubscriptionPlanPageProps {
   mode?: 'create' | 'edit';
   initialPlan?: OwnerSubscriptionPlan;
+  /** Edit only. Opens pricing or description instead of the name step. */
+  initialStep?: CreatePlanWizardStep;
   /** Live shop rate so the preview updates as the price is typed. Save recomputes. */
   salesTaxEnabled?: boolean;
   salesTaxRateBps?: number;
@@ -108,6 +207,7 @@ export const CreateSubscriptionPlanPage: React.FC<
 > = ({
   mode = 'create',
   initialPlan,
+  initialStep,
   salesTaxEnabled = false,
   salesTaxRateBps = 0,
 }) => {
@@ -117,26 +217,33 @@ export const CreateSubscriptionPlanPage: React.FC<
     ? ROUTES.DASHBOARD.SUBSCRIPTIONS_DETAIL(initialPlan!.id)
     : ROUTES.DASHBOARD.SUBSCRIPTIONS;
   const stepMeta = isEdit ? EDIT_STEP_META : CREATE_STEP_META;
+  const defaultDurationHHmm = minutesToServiceDurationHHmm(
+    initialPlan?.visitDurationMinutes ??
+      MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT
+  );
 
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const [step, setStep] = useState<CreatePlanWizardStep>('name');
-  const [name, setName] = useState(initialPlan?.name ?? '');
-  const [visitDurationHHmm, setVisitDurationHHmm] = useState(() =>
-    minutesToServiceDurationHHmm(
-      initialPlan?.visitDurationMinutes ??
-        MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT
-    )
+  const [step, setStep] = useState<CreatePlanWizardStep>(
+    isEdit && initialStep ? initialStep : 'name'
   );
+  const [name, setName] = useState(initialPlan?.name ?? '');
+  const [visitDurationHHmm, setVisitDurationHHmm] =
+    useState(defaultDurationHHmm);
   const [description, setDescription] = useState(
     initialPlan ? planDescriptionForDisplay(initialPlan.description) : ''
   );
-  const [selectedPreset, setSelectedPreset] =
-    useState<OwnerCadencePresetId | null>('monthly');
-  const [priceDollars, setPriceDollars] = useState('');
-  const [options, setOptions] = useState<SubscriptionCadenceOption[]>(() =>
+  const [pricingMode, setPricingMode] = useState<PlanPricingMode>(
+    initialPlan && (initialPlan.priceOptions?.length ?? 0) > 0
+      ? 'options'
+      : 'single'
+  );
+  const [cadences, setCadences] = useState<SubscriptionCadenceOption[]>(() =>
     initialPlan ? hydrateOptions(initialPlan) : []
   );
-  const [cadenceError, setCadenceError] = useState<string | null>(null);
+  const [schedules, setSchedules] = useState<OwnerCadencePresetId[]>([]);
+  const [priceOptionDrafts, setPriceOptionDrafts] = useState<
+    SubscriptionPriceOptionDraft[]
+  >(() => (initialPlan ? draftsFromPlan(initialPlan) : []));
   const [createdPlan, setCreatedPlan] = useState<OwnerSubscriptionPlan | null>(
     null
   );
@@ -160,76 +267,39 @@ export const CreateSubscriptionPlanPage: React.FC<
     }, 0);
   }, [description]);
 
-  const canContinueName =
-    name.trim().length > 0 && isValidServiceDurationHHmm(visitDurationHHmm);
-  const canContinueCadence = options.length > 0;
-  const stepIndex = step === 'name' ? 0 : step === 'cadence' ? 1 : 2;
-
-  const usedPresetIds = useMemo(() => {
-    const ids = new Set<OwnerCadencePresetId>();
-    for (const option of options) {
-      const match = OWNER_CADENCE_PRESETS.find(
-        preset =>
-          preset.intervalUnit === option.intervalUnit &&
-          preset.intervalCount === option.intervalCount
-      );
-      if (match) ids.add(match.id);
-    }
-    return ids;
-  }, [options]);
-
-  const handleAddOption = () => {
-    setCadenceError(null);
-    if (!selectedPreset) {
-      setCadenceError('Pick how often first.');
-      return;
-    }
-    const dollars = Number.parseInt(priceDollars, 10);
-    if (!Number.isFinite(dollars) || dollars <= 0) {
-      setCadenceError('Enter a price.');
-      return;
-    }
-    if (usedPresetIds.has(selectedPreset)) {
-      setCadenceError('That schedule is already added.');
-      return;
-    }
-
-    const preset = OWNER_CADENCE_PRESETS.find(
-      item => item.id === selectedPreset
-    );
-    if (!preset) return;
-
-    setOptions(prev => [
-      ...prev,
-      {
-        id: `opt-${preset.id}-${Date.now()}`,
-        intervalUnit: preset.intervalUnit,
-        intervalCount: preset.intervalCount,
-        priceCents: dollars * 100,
-      },
-    ]);
-    setPriceDollars('');
-  };
-
-  const handleRemoveOption = (optionId: string) => {
-    setOptions(prev => prev.filter(option => option.id !== optionId));
-  };
+  const canContinueName = name.trim().length > 0;
+  const stepIndex = WIZARD_STEPS.indexOf(step);
 
   const handleSave = async () => {
+    const namedPrices =
+      pricingMode === 'options'
+        ? priceOptionsFromDrafts(priceOptionDrafts)
+        : null;
+    if (namedPrices && !namedPrices.ok) {
+      toast.error(namedPrices.error);
+      return;
+    }
+
     setIsSaving(true);
     try {
       const visitDurationMinutes =
-        serviceDurationHHmmToMinutes(visitDurationHHmm);
+        namedPrices?.ok === true
+          ? namedPrices.priceOptions[0]!.visitDurationMinutes
+          : serviceDurationHHmmToMinutes(visitDurationHHmm);
 
       const payload = {
         name: name.trim(),
         description: description.trim(),
         visitDurationMinutes,
-        cadenceOptions: options.map(option => ({
-          intervalUnit: option.intervalUnit,
-          intervalCount: option.intervalCount,
-          priceCents: option.priceCents,
-        })),
+        cadenceOptions:
+          namedPrices?.ok === true
+            ? []
+            : cadences.map(option => ({
+                intervalUnit: option.intervalUnit,
+                intervalCount: option.intervalCount,
+                priceCents: option.priceCents,
+              })),
+        priceOptions: namedPrices?.ok === true ? namedPrices.priceOptions : [],
       };
 
       const res = await fetch(
@@ -304,16 +374,14 @@ export const CreateSubscriptionPlanPage: React.FC<
 
         <div className="mx-auto w-full max-w-xl pt-6 sm:pt-10">
           <div className="mb-6 flex gap-1.5" aria-hidden>
-            {(['name', 'cadence', 'description'] as const).map(
-              (item, index) => (
-                <span
-                  key={item}
-                  className={`h-1.5 flex-1 rounded-full ${
-                    index <= stepIndex ? 'bg-white/80' : 'bg-white/10'
-                  }`}
-                />
-              )
-            )}
+            {WIZARD_STEPS.map((item, index) => (
+              <span
+                key={item}
+                className={`h-1.5 flex-1 rounded-full ${
+                  index <= stepIndex ? 'bg-white/80' : 'bg-white/10'
+                }`}
+              />
+            ))}
           </div>
 
           <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
@@ -321,7 +389,7 @@ export const CreateSubscriptionPlanPage: React.FC<
           </h1>
           <p className="mt-1 text-sm leading-snug text-gray-500">{meta.lead}</p>
 
-          {step === 'name' || step === 'cadence' ? (
+          {step === 'name' || step === 'pricing' ? (
             <GlassCard
               padding="lg"
               rounded="rounded-2xl"
@@ -331,178 +399,40 @@ export const CreateSubscriptionPlanPage: React.FC<
                 <div className="space-y-5">
                   <Input
                     label="Plan name"
-                    placeholder="e.g. Exterior Wash"
+                    placeholder="e.g. Maintenance upkeep"
                     value={name}
                     onChange={setName}
                     required
                   />
-                  <div>
-                    <p className="mb-2 text-sm font-medium text-gray-200">
-                      Duration
-                    </p>
-                    <TimeSelect
-                      variant="duration"
-                      value={visitDurationHHmm}
-                      onChange={setVisitDurationHHmm}
-                      durationPlaceholder="Select duration"
-                      aria-label="Duration"
-                    />
-                  </div>
                   <Button
                     type="button"
                     variant="inverse"
                     fullWidth
                     disabled={!canContinueName}
-                    onClick={() => setStep('cadence')}
+                    onClick={() => setStep('pricing')}
                   >
                     Continue
                   </Button>
                 </div>
-              ) : null}
-
-              {step === 'cadence' ? (
-                <div className="space-y-5">
-                  <div>
-                    <p className="mb-2 text-sm font-medium text-gray-200">
-                      How often
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {OWNER_CADENCE_PRESETS.map(preset => {
-                        const active = selectedPreset === preset.id;
-                        const alreadyAdded = usedPresetIds.has(preset.id);
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            disabled={alreadyAdded}
-                            onClick={() => setSelectedPreset(preset.id)}
-                            className={`cursor-pointer rounded-full px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                              active
-                                ? 'bg-white text-black'
-                                : 'bg-white/[0.06] text-gray-400 hover:bg-white/[0.1] hover:text-white'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1">
-                      <PriceInput
-                        label="Price"
-                        placeholder="0"
-                        value={priceDollars}
-                        onChange={setPriceDollars}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="shrink-0"
-                      icon={<PlusIcon className="h-4 w-4" aria-hidden />}
-                      onClick={handleAddOption}
-                    >
-                      Add
-                    </Button>
-                  </div>
-
-                  {cadenceError ? (
-                    <p className="text-sm text-red-300" role="alert">
-                      {cadenceError}
-                    </p>
-                  ) : null}
-
-                  <div>
-                    <p className="mb-3 text-sm font-medium text-gray-200">
-                      Plan options
-                    </p>
-                    {options.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-gray-500">
-                        Add at least one schedule option.
-                      </p>
-                    ) : (
-                      <ul className="space-y-3">
-                        {options.map(option => {
-                          const taxCents = quotePublicBookingSalesTax({
-                            priceAfterDiscountCents: option.priceCents,
-                            taxEnabled: salesTaxEnabled,
-                            taxRateBps: salesTaxRateBps,
-                          }).taxCents;
-                          return (
-                            <li
-                              key={option.id}
-                              className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-4"
-                            >
-                              <div className="flex items-start justify-between gap-4">
-                                <p className="min-w-0 text-base font-medium tracking-tight text-white">
-                                  {formatCadenceOptionLabel(option)}
-                                </p>
-                                <p className="shrink-0 text-sm font-medium tabular-nums text-white">
-                                  {formatSubscriptionPriceCents(
-                                    option.priceCents
-                                  )}
-                                  <span className="ml-1 font-normal text-white/50">
-                                    {formatCadencePriceSuffix(option)}
-                                  </span>
-                                </p>
-                              </div>
-                              <div className="mt-3 flex items-end justify-between gap-3">
-                                <div className="min-w-0 flex-1">
-                                  {taxCents > 0 ? (
-                                    <MembershipTaxCaption
-                                      priceCents={option.priceCents}
-                                      taxCents={taxCents}
-                                      taxRateBps={salesTaxRateBps}
-                                      align="start"
-                                    />
-                                  ) : null}
-                                </div>
-                                <IconButton
-                                  variant="ghost"
-                                  size="md"
-                                  className="-mb-2 -mr-2 shrink-0"
-                                  aria-label={`Remove ${formatCadenceOptionLabel(option)}`}
-                                  icon={
-                                    <TrashIcon
-                                      className="h-5 w-5"
-                                      aria-hidden
-                                    />
-                                  }
-                                  onClick={() => handleRemoveOption(option.id)}
-                                />
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="sm:flex-1"
-                      onClick={() => setStep('name')}
-                    >
-                      Back
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="inverse"
-                      className="sm:flex-1"
-                      disabled={!canContinueCadence}
-                      onClick={() => setStep('description')}
-                    >
-                      Continue
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
+              ) : (
+                <SubscriptionPlanPricingStep
+                  mode={pricingMode}
+                  onModeChange={setPricingMode}
+                  visitDurationHHmm={visitDurationHHmm}
+                  onVisitDurationChange={setVisitDurationHHmm}
+                  cadences={cadences}
+                  onCadencesChange={setCadences}
+                  schedules={schedules}
+                  onSchedulesChange={setSchedules}
+                  drafts={priceOptionDrafts}
+                  onDraftsChange={setPriceOptionDrafts}
+                  defaultDurationHHmm={defaultDurationHHmm}
+                  salesTaxEnabled={salesTaxEnabled}
+                  salesTaxRateBps={salesTaxRateBps}
+                  onBack={() => setStep('name')}
+                  onContinue={() => setStep('description')}
+                />
+              )}
             </GlassCard>
           ) : null}
 
@@ -510,7 +440,7 @@ export const CreateSubscriptionPlanPage: React.FC<
             <div className="mt-6 space-y-5">
               <TextArea
                 ref={descriptionTextareaRef}
-                label="Description"
+                aria-label="Description"
                 placeholder="Tell customers what they get."
                 footerStart={
                   <IconButton
@@ -534,7 +464,7 @@ export const CreateSubscriptionPlanPage: React.FC<
                   type="button"
                   variant="secondary"
                   className="sm:flex-1"
-                  onClick={() => setStep('cadence')}
+                  onClick={() => setStep('pricing')}
                 >
                   Back
                 </Button>

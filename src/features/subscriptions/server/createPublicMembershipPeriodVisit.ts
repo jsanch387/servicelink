@@ -46,6 +46,7 @@ import {
   customerMembershipsOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
+import { visitDurationForMembershipPrice } from './membershipOptionDuration';
 import {
   parseMembershipFirstVisitDate,
   parseMembershipFirstVisitTime,
@@ -182,7 +183,7 @@ export async function createPublicMembershipPeriodVisit(
 
   const { data: row, error: loadErr } = await customerMembershipsOf(supabase)
     .select(
-      'id, business_id, plan_id, customer_id, customer_name, customer_email, customer_phone, notes, status, cancel_at_period_end, cancel_at, current_period_start, current_period_end, interval_unit, interval_count, period_visit_booking_id, period_visit_period_start, initial_booking_id, metadata'
+      'id, business_id, plan_id, plan_price_id, customer_id, customer_name, customer_email, customer_phone, notes, status, cancel_at_period_end, cancel_at, current_period_start, current_period_end, interval_unit, interval_count, period_visit_booking_id, period_visit_period_start, initial_booking_id, metadata'
     )
     .eq('id', membershipId)
     .maybeSingle();
@@ -290,6 +291,11 @@ export async function createPublicMembershipPeriodVisit(
     ) {
       durationMinutes = plan.visit_duration_minutes;
     }
+    durationMinutes = await visitDurationForMembershipPrice(
+      supabase,
+      row.plan_price_id as string | null,
+      durationMinutes
+    );
   }
 
   const slotCheck = await checkMaintenanceAnchorAgainstCalendar(supabase, {

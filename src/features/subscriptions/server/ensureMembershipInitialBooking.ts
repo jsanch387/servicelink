@@ -36,6 +36,7 @@ import {
   customerMembershipsOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
+import { visitDurationForMembershipPrice } from './membershipOptionDuration';
 import {
   mergeMembershipServiceSnapshots,
   resolveMembershipCustomerServiceSnapshot,
@@ -130,7 +131,7 @@ export async function ensureMembershipInitialBooking(
 
   const { data: row, error: loadErr } = await customerMembershipsOf(supabase)
     .select(
-      'id, business_id, plan_id, customer_id, customer_name, customer_email, customer_phone, initial_booking_id, current_period_start, metadata'
+      'id, business_id, plan_id, plan_price_id, customer_id, customer_name, customer_email, customer_phone, initial_booking_id, current_period_start, metadata'
     )
     .eq('id', membershipId)
     .maybeSingle();
@@ -147,6 +148,7 @@ export async function ensureMembershipInitialBooking(
     id: string;
     business_id: string;
     plan_id: string | null;
+    plan_price_id: string | null;
     customer_id: string | null;
     customer_name: string | null;
     customer_email: string | null;
@@ -202,6 +204,11 @@ export async function ensureMembershipInitialBooking(
     ) {
       durationMinutes = plan.visit_duration_minutes;
     }
+    durationMinutes = await visitDurationForMembershipPrice(
+      supabase,
+      membership.plan_price_id,
+      durationMinutes
+    );
   } else {
     const fromMeta = Number(args.visitFromSession.visitDurationMinutes);
     if (

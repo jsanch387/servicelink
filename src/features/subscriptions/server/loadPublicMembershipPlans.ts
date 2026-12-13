@@ -7,9 +7,12 @@ import {
   loadMembershipShopTax,
   withMembershipCadenceTax,
 } from './membershipSalesTax';
+import { membershipPlanPriceOptionsOf } from './membershipTablesQuery';
 
 type PlanRow = Database['public']['Tables']['membership_plans']['Row'];
 type PriceRow = Database['public']['Tables']['membership_plan_prices']['Row'];
+type OptionRow =
+  Database['public']['Tables']['membership_plan_price_options']['Row'];
 
 /**
  * Published membership plans for the public booking link.
@@ -72,12 +75,25 @@ export async function loadPublicMembershipPlans(
       pricesByPlan.set(price.plan_id, list);
     }
 
+    const { data: optionData } = await membershipPlanPriceOptionsOf(admin)
+      .select('*')
+      .in('plan_id', planIds)
+      .order('sort_order', { ascending: true });
+    const optionRows = (optionData ?? []) as OptionRow[];
+    const optionsByPlan = new Map<string, OptionRow[]>();
+    for (const option of optionRows) {
+      const list = optionsByPlan.get(option.plan_id) ?? [];
+      list.push(option);
+      optionsByPlan.set(option.plan_id, list);
+    }
+
     const shopTax = await loadMembershipShopTax(admin, id);
     return planRows
       .map(plan => {
         const mapped = mapMembershipPlanToCustomer(
           plan,
-          pricesByPlan.get(plan.id) ?? []
+          pricesByPlan.get(plan.id) ?? [],
+          optionsByPlan.get(plan.id) ?? []
         );
         return {
           ...mapped,

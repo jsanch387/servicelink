@@ -10,6 +10,15 @@ export function membershipPlansOf(supabase: SupabaseClient<Database>) {
   return (supabase as unknown as SupabaseClient<any>).from('membership_plans');
 }
 
+export function membershipPlanPriceOptionsOf(
+  supabase: SupabaseClient<Database>
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see module docstring
+  return (supabase as unknown as SupabaseClient<any>).from(
+    'membership_plan_price_options'
+  );
+}
+
 export function membershipPlanPricesOf(supabase: SupabaseClient<Database>) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see module docstring
   return (supabase as unknown as SupabaseClient<any>).from(

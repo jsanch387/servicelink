@@ -15,7 +15,9 @@ business_profiles
        │
        ├── membership_plans          (catalog: name, copy, soft-delete)
        │         │
-       │         └── membership_plan_prices   (cadence options: week/month/year × amount)
+       │         ├── membership_plan_price_options   (named options; none on a one-price plan)
+       │         │
+       │         └── membership_plan_prices   (one Stripe Price per schedule, or per option × schedule)
        │
        ├── customer_memberships      (live subscribers — SELECT-only for owners)
        ├── membership_events         (append-only timeline)
@@ -24,10 +26,11 @@ business_profiles
        └── payment_settings          (payments_enabled — required to offer plans)
 ```
 
-| Table                    | Cardinality       | Purpose                                       |
-| ------------------------ | ----------------- | --------------------------------------------- |
-| `membership_plans`       | Many per business | Plan catalog shown on booking link            |
-| `membership_plan_prices` | Many per plan     | Billing cadence options (Stripe Price–shaped) |
+| Table                           | Cardinality       | Purpose                                                        |
+| ------------------------------- | ----------------- | -------------------------------------------------------------- |
+| `membership_plans`              | Many per business | Plan catalog shown on booking link                             |
+| `membership_plan_price_options` | Many per plan     | Named option (name + visit length). Empty for a one-price plan |
+| `membership_plan_prices`        | Many per plan     | Billable amount for a schedule, optionally tied to one option  |
 
 **Phase 2 (SQL applied; Connect webhooks wired):** `customer_memberships`, `membership_events`, `membership_invoices`. Written by `/api/stripe/webhook-connect`.
 
@@ -70,44 +73,82 @@ business_profiles
 
 **Purpose:** One row per billing cadence on a plan (e.g. weekly $49, monthly $159). Shape matches Stripe Price recurring fields.
 
-**Used by:** Create/update plan APIs, public cards (price + cadence pills), Stripe Price sync / Checkout via `stripe_price_id`.
+**Used by:** Create/update plan APIs, owner price table, public cards, Stripe Price sync / Checkout via `stripe_price_id`. A public card with one price shows that amount and cadence. A card with several prices shows “Starting at” and the lowest `price_cents`. The customer picks the price in the subscribe flow, not on the card.
 
 ### Columns
 
-| Column            | Type          | Nullable | Default             | Description                                                           |
-| ----------------- | ------------- | -------- | ------------------- | --------------------------------------------------------------------- |
-| `id`              | `uuid`        | no       | `gen_random_uuid()` | Primary key                                                           |
-| `plan_id`         | `uuid`        | no       | —                   | FK → `membership_plans(id)` ON DELETE CASCADE                         |
-| `business_id`     | `uuid`        | no       | —                   | FK → `business_profiles(id)` ON DELETE CASCADE (denormalized for RLS) |
-| `interval_unit`   | `text`        | no       | —                   | CHECK IN (`week`, `month`, `year`)                                    |
-| `interval_count`  | `integer`     | no       | —                   | CHECK `>= 1` (e.g. `2` + `week` = every 2 weeks)                      |
-| `price_cents`     | `integer`     | no       | —                   | Pre-tax amount per period in cents; DB `>= 0`, API requires `> 0`     |
-| `tax_rate_bps`    | `integer`     | no       | `0`                 | Shop rate when this price was last saved. 825 = 8.25%. Cap 2500       |
-| `tax_cents`       | `integer`     | no       | `0`                 | Tax on top of `price_cents`. Stripe charges `price_cents + tax_cents` |
-| `currency`        | `text`        | no       | `'usd'`             | Lowercase ISO currency                                                |
-| `is_default`      | `boolean`     | no       | `false`             | Pre-selected cadence on public card; first option on create           |
-| `stripe_price_id` | `text`        | yes      | null                | Stripe Price on Connect (`price_…`). Set on create/edit sync          |
-| `created_at`      | `timestamptz` | no       | `now()`             | Created                                                               |
-| `updated_at`      | `timestamptz` | no       | `now()`             | Trigger-maintained                                                    |
+| Column            | Type          | Nullable | Default             | Description                                                              |
+| ----------------- | ------------- | -------- | ------------------- | ------------------------------------------------------------------------ |
+| `id`              | `uuid`        | no       | `gen_random_uuid()` | Primary key                                                              |
+| `plan_id`         | `uuid`        | no       | —                   | FK → `membership_plans(id)` ON DELETE CASCADE                            |
+| `business_id`     | `uuid`        | no       | —                   | FK → `business_profiles(id)` ON DELETE CASCADE (denormalized for RLS)    |
+| `interval_unit`   | `text`        | no       | —                   | CHECK IN (`week`, `month`, `year`)                                       |
+| `interval_count`  | `integer`     | no       | —                   | CHECK `>= 1` (e.g. `2` + `week` = every 2 weeks)                         |
+| `price_cents`     | `integer`     | no       | —                   | Pre-tax amount per period in cents; DB `>= 0`, API requires `> 0`        |
+| `tax_rate_bps`    | `integer`     | no       | `0`                 | Shop rate when this price was last saved. 825 = 8.25%. Cap 2500          |
+| `tax_cents`       | `integer`     | no       | `0`                 | Tax on top of `price_cents`. Stripe charges `price_cents + tax_cents`    |
+| `currency`        | `text`        | no       | `'usd'`             | Lowercase ISO currency                                                   |
+| `is_default`      | `boolean`     | no       | `false`             | First price on create. Public cards use the lowest price, not this flag. |
+| `price_option_id` | `uuid`        | yes      | null                | Null on a one-price plan. Set when this row belongs to a named option    |
+| `stripe_price_id` | `text`        | yes      | null                | Stripe Price on Connect (`price_…`). Set on create/edit sync             |
+| `created_at`      | `timestamptz` | no       | `now()`             | Created                                                                  |
+| `updated_at`      | `timestamptz` | no       | `now()`             | Trigger-maintained                                                       |
 
 ### Constraints
 
-- **Unique cadence per plan:** `(plan_id, interval_unit, interval_count)` — cannot offer two “monthly” rows on the same plan.
+- **One price per schedule when there is no option:** unique `(plan_id, interval_unit, interval_count)` WHERE `price_option_id IS NULL`.
+- **One price per option per schedule:** unique `(plan_id, price_option_id, interval_unit, interval_count)` WHERE `price_option_id IS NOT NULL`.
+- **Same plan:** `(price_option_id, plan_id, business_id)` → `membership_plan_price_options (id, plan_id, business_id)` ON DELETE RESTRICT. A null `price_option_id` is not checked. An option cannot be deleted while a price row still points at it.
+
+### Indexes (intent)
+
+- `(plan_id)`, `(business_id)`
+- `(price_option_id)` WHERE `price_option_id IS NOT NULL`
+
+---
+
+## Table: `membership_plan_price_options`
+
+**Purpose:** A named price on a plan, such as Truck or Sedan, with its own visit length. A one-price plan has no rows here. The visit length on `membership_plans` stays the length for that plan.
+
+**Used by:** Create and edit when the owner chooses Multiple prices. One-price plans leave this table empty.
+
+### Columns
+
+| Column                   | Type          | Nullable | Default             | Description                                                 |
+| ------------------------ | ------------- | -------- | ------------------- | ----------------------------------------------------------- |
+| `id`                     | `uuid`        | no       | `gen_random_uuid()` | Primary key                                                 |
+| `plan_id`                | `uuid`        | no       | —                   | FK → `membership_plans(id)` ON DELETE CASCADE               |
+| `business_id`            | `uuid`        | no       | —                   | FK → `business_profiles(id)` ON DELETE CASCADE              |
+| `name`                   | `text`        | no       | —                   | Customer-facing label; CHECK non-empty trim                 |
+| `visit_duration_minutes` | `integer`     | no       | —                   | Visit length for this option; CHECK 30–630, multiples of 30 |
+| `sort_order`             | `integer`     | no       | `0`                 | Display order                                               |
+| `created_at`             | `timestamptz` | no       | `now()`             | Created                                                     |
+| `updated_at`             | `timestamptz` | no       | `now()`             | Updated via `set_updated_at()` trigger                      |
+
+### Constraints
+
+- **Unique name per plan:** `(plan_id, lower(trim(name)))`.
+- **Same plan as its prices:** unique `(id, plan_id, business_id)`, used by the price-row foreign key.
 
 ### Indexes (intent)
 
 - `(plan_id)`, `(business_id)`
 
+### RLS
+
+Same owner rule as `membership_plan_prices`: authenticated SELECT / INSERT / UPDATE / DELETE where `business_id` belongs to `auth.uid()`. No anon policies. Public reads stay on the service-role client.
+
 ---
 
 ## Soft-delete vs hard-delete
 
-| Action                          | Behavior                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| Owner deletes plan              | Sets `membership_plans.deleted_at`. Price rows remain (orphaned from UI). |
-| Owner removes a cadence on edit | **Hard-deletes** that `membership_plan_prices` row                        |
-| Create fails after plan insert  | Plan row **hard-deleted** (rollback)                                      |
-| Active subscribers (future)     | Soft-delete **blocked** (HTTP 409); see `deleteMembershipPlanForBusiness` |
+| Action                            | Behavior                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| Owner deletes plan                | Sets `membership_plans.deleted_at`. Price rows remain (orphaned from UI). |
+| Owner removes a cadence on edit   | **Hard-deletes** that `membership_plan_prices` row                        |
+| Create fails after plan insert    | Plan row **hard-deleted** (rollback)                                      |
+| Plan still has active subscribers | Soft-delete **blocked** (HTTP 409); see `deleteMembershipPlanForBusiness` |
 
 ---
 
@@ -132,7 +173,7 @@ Cadence presets in the wizard (`OWNER_CADENCE_PRESETS`): weekly (`week`/1), ever
 
 ## RLS
 
-Both tables: RLS enabled. **Authenticated** owners get SELECT / INSERT / UPDATE / DELETE where:
+`membership_plans`, `membership_plan_prices`, and `membership_plan_price_options`: RLS enabled. **Authenticated** owners get SELECT / INSERT / UPDATE / DELETE where:
 
 `business_id IN (SELECT id FROM business_profiles WHERE profile_id = auth.uid())`
 
@@ -164,10 +205,10 @@ No anon/public policies. Public booking-link reads use the **admin / service-rol
 
 ## Stripe ID columns
 
-| Column              | Table                    | Filled when                                                  |
-| ------------------- | ------------------------ | ------------------------------------------------------------ |
-| `stripe_product_id` | `membership_plans`       | Create/edit via `syncMembershipPlanStripeCatalog` on Connect |
-| `stripe_price_id`   | `membership_plan_prices` | Same sync — one Price per cadence                            |
+| Column              | Table                    | Filled when                                                                        |
+| ------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| `stripe_product_id` | `membership_plans`       | Create/edit via `syncMembershipPlanStripeCatalog` on Connect                       |
+| `stripe_price_id`   | `membership_plan_prices` | Same sync — one Price per row. A named option is one Price per option and cadence. |
 
 Metadata on Stripe objects: `membership_plan_id`, `business_id`, and on Prices also `membership_plan_price_id`.
 

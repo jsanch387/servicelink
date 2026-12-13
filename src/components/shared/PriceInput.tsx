@@ -11,6 +11,7 @@ interface PriceInputProps {
   error?: string;
   disabled?: boolean;
   className?: string;
+  'aria-label'?: string;
 }
 
 export const PriceInput: React.FC<PriceInputProps> = ({
@@ -22,6 +23,7 @@ export const PriceInput: React.FC<PriceInputProps> = ({
   error,
   disabled = false,
   className = '',
+  'aria-label': ariaLabel,
 }) => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Only allow numbers
@@ -47,6 +49,7 @@ export const PriceInput: React.FC<PriceInputProps> = ({
           placeholder={placeholder}
           required={required}
           disabled={disabled}
+          aria-label={ariaLabel ?? label}
           className={`
             w-full text-base text-white placeholder:text-white/40 sm:text-sm touch-manipulation
             ${fieldBoxClassName}

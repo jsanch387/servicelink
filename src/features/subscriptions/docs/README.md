@@ -58,7 +58,8 @@ src/features/subscriptions/
 
 | Area                                                        | Status                             |
 | ----------------------------------------------------------- | ---------------------------------- |
-| Owner create / edit / soft-delete plans                     | Live                               |
+| Owner create, plan detail, soft-delete                      | Live                               |
+| One price per plan, or named prices with their own duration | Live                               |
 | Public subscribe → Stripe Checkout + webhook members        | Live                               |
 | First visit + period visit (book / send link / cancel appt) | Live                               |
 | Owner cancel membership (period-end / now)                  | Live                               |

@@ -81,11 +81,16 @@ export const ROUTES = {
     SERVICE_EDIT: '/dashboard/services/:serviceId',
     /** Owner: customer subscription plans offered on the booking link. */
     SUBSCRIPTIONS: '/dashboard/subscriptions',
+    /** Owner: subscribers list (active, canceled, and the rest). */
+    SUBSCRIPTIONS_SUBSCRIBERS: '/dashboard/subscriptions?tab=subscribers',
     /** Owner: create a subscription plan (wizard). */
     SUBSCRIPTIONS_NEW: '/dashboard/subscriptions/new',
     /** Owner: single subscription plan detail. */
     SUBSCRIPTIONS_DETAIL: (planId: string) =>
       `/dashboard/subscriptions/${encodeURIComponent(planId.trim())}`,
+    /** Owner: subscribers for one plan. */
+    SUBSCRIPTIONS_PLAN_SUBSCRIBERS: (planId: string) =>
+      `/dashboard/subscriptions/${encodeURIComponent(planId.trim())}/subscribers`,
     /** Owner: edit a subscription plan (same wizard as create). */
     SUBSCRIPTIONS_EDIT: (planId: string) =>
       `/dashboard/subscriptions/${encodeURIComponent(planId.trim())}/edit`,
@@ -857,24 +862,24 @@ export function getPublicQuoteRequestPath(
 }
 
 /**
- * Public membership subscribe step `/{slug}/subscribe?planId=&priceId=`.
- * Explainer + first visit date before Stripe Checkout.
+ * Public membership subscribe step `/{slug}/subscribe?planId=`.
+ * Price is chosen in the flow when the plan has more than one.
  */
 export function getPublicMembershipSubscribePath(
   businessSlug: string,
   options: {
     planId: string;
-    priceId: string;
+    priceId?: string | null;
     lang?: PublicBookingFlowLocale | null;
   }
 ): string {
   const s = businessSlug.trim();
   const planId = options.planId.trim();
-  const priceId = options.priceId.trim();
-  if (!s || !planId || !priceId) return '/';
+  const priceId = options.priceId?.trim() ?? '';
+  if (!s || !planId) return '/';
   const q = new URLSearchParams();
   q.set('planId', planId);
-  q.set('priceId', priceId);
+  if (priceId) q.set('priceId', priceId);
   appendPublicBookingFlowLang(q, options.lang);
   return `/${encodeURIComponent(s)}/subscribe?${q.toString()}`;
 }

@@ -5,7 +5,8 @@
  * Auth: `getAuthenticatedUser` (mobile Bearer or web cookie).
  */
 
-import { listOwnerCustomerMemberships } from '@/features/subscriptions/server/listOwnerCustomerMemberships';
+import { listOwnerCustomerMembershipsPage } from '@/features/subscriptions/server/listOwnerCustomerMemberships';
+import { OWNER_SUBSCRIBER_PAGE_SIZE } from '@/features/subscriptions/utils/ownerSubscriberDisplay';
 import {
   getMembershipsRequestId,
   membershipsJsonResponse,
@@ -20,10 +21,19 @@ export async function GET(req: Request) {
 
     const url = new URL(req.url);
     const planId = url.searchParams.get('planId');
-    const result = await listOwnerCustomerMemberships(
+    const list =
+      url.searchParams.get('list') === 'canceled' ? 'canceled' : 'active';
+    const limit = Number(url.searchParams.get('limit'));
+    const offset = Number(url.searchParams.get('offset'));
+    const result = await listOwnerCustomerMembershipsPage(
       ctx.supabase,
       ctx.businessId,
-      { planId }
+      {
+        planId,
+        list,
+        limit: Number.isFinite(limit) ? limit : OWNER_SUBSCRIBER_PAGE_SIZE,
+        offset: Number.isFinite(offset) ? offset : 0,
+      }
     );
 
     if (!result.ok) {
@@ -37,6 +47,11 @@ export async function GET(req: Request) {
     return membershipsJsonResponse(ctx.requestId, {
       success: true,
       subscribers: result.subscribers,
+      total: result.total,
+      activeCount: result.activeCount,
+      canceledCount: result.canceledCount,
+      limit: result.limit,
+      offset: result.offset,
     });
   } catch {
     return membershipsJsonResponse(

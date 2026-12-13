@@ -2,6 +2,7 @@ import { quotePublicBookingSalesTax } from '@/features/availability/booking/util
 import { formatSalesTaxRateLabel } from '@/features/payments/utils/salesTaxRate';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SubscriptionCadenceOption } from '../types/customerSubscriptionPlan';
+import type { OwnerPlanPriceOption } from '../types/ownerSubscriptionPlan';
 
 export type MembershipShopTax = {
   taxEnabled: boolean;
@@ -74,6 +75,16 @@ export function withMembershipCadenceTax(
       taxRateBps: quote.rateBps,
     };
   });
+}
+
+export function withMembershipPriceOptionsTax(
+  options: OwnerPlanPriceOption[] | undefined,
+  shop: MembershipShopTax
+): OwnerPlanPriceOption[] {
+  return (options ?? []).map(option => ({
+    ...option,
+    prices: withMembershipCadenceTax(option.prices, shop),
+  }));
 }
 
 export function membershipTaxLabel(rateBps: number): string {

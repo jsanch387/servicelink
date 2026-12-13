@@ -78,6 +78,9 @@ export function formatSubscriberPlanLabel(
 
 export type OwnerSubscriberListFilter = 'active' | 'canceled';
 
+/** Rows loaded at once on the owner subscriber lists. */
+export const OWNER_SUBSCRIBER_PAGE_SIZE = 20;
+
 /** Second filter pill: “Canceled” when every row is canceled/canceling, else “Ended”. */
 export function formatOwnerSubscriberEndedFilterLabel(
   allCanceled: boolean

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { MEMBERSHIP_VISIT_DURATION_MINUTES_DEFAULT } from '../constants/membershipVisitDuration';
 import type { SubscriptionCadenceOption } from '../types/customerSubscriptionPlan';
 import type { OwnerSubscriptionPlan } from '../types/ownerSubscriptionPlan';
+import type { MembershipPlanPriceOptionWrite } from './parseMembershipPlanWriteBody';
 import { getBusinessStripeConnectAccountId } from './getBusinessStripeConnectAccountId';
 import {
   mapMembershipPlanToOwner,
@@ -15,6 +16,7 @@ import {
   supabaseErrorForLogs,
 } from './membershipsTransactionLog';
 import {
+  membershipPlanPriceOptionsOf,
   membershipPlanPricesOf,
   membershipPlansOf,
 } from './membershipTablesQuery';
@@ -26,6 +28,8 @@ import { syncMembershipPlanStripeCatalog } from './syncMembershipPlanStripeCatal
 
 type PlanRow = Database['public']['Tables']['membership_plans']['Row'];
 type PriceRow = Database['public']['Tables']['membership_plan_prices']['Row'];
+type OptionRow =
+  Database['public']['Tables']['membership_plan_price_options']['Row'];
 
 export type CreateMembershipPlanInput = {
   name: string;
@@ -37,6 +41,7 @@ export type CreateMembershipPlanInput = {
       'intervalUnit' | 'intervalCount' | 'priceCents'
     >
   >;
+  priceOptions?: MembershipPlanPriceOptionWrite[];
   isPublished?: boolean;
 };
 
@@ -52,7 +57,8 @@ export async function createMembershipPlanForBusiness(
   if (!name) {
     return { ok: false, error: 'Plan name is required.' };
   }
-  if (!input.cadenceOptions.length) {
+  const priceOptions = input.priceOptions ?? [];
+  if (!priceOptions.length && !input.cadenceOptions.length) {
     return { ok: false, error: 'Add at least one pricing option.' };
   }
 
@@ -96,16 +102,70 @@ export async function createMembershipPlanForBusiness(
   }
 
   const shopTax = await loadMembershipShopTax(supabase, businessId);
-  const priceInserts = input.cadenceOptions.map((option, index) => ({
-    plan_id: planRow.id,
-    business_id: businessId,
-    interval_unit: option.intervalUnit,
-    interval_count: option.intervalCount,
-    price_cents: option.priceCents,
-    ...membershipTaxColumns(option.priceCents, shopTax),
-    currency: 'usd',
-    is_default: index === 0,
-  }));
+  let optionRows: OptionRow[] = [];
+  let priceInserts: Array<Record<string, unknown>> = [];
+
+  if (priceOptions.length > 0) {
+    const optionInserts = priceOptions.map((option, index) => ({
+      plan_id: planRow.id,
+      business_id: businessId,
+      name: option.name,
+      visit_duration_minutes: option.visitDurationMinutes,
+      sort_order: index,
+    }));
+    const { data: optionData, error: optionError } =
+      await membershipPlanPriceOptionsOf(supabase)
+        .insert(optionInserts)
+        .select('*');
+    optionRows = (optionData ?? []) as OptionRow[];
+    if (optionError || optionRows.length !== priceOptions.length) {
+      await membershipPlansOf(supabase).delete().eq('id', planRow.id);
+      logMemberships(requestId, 'error', 'create.options_insert_failed', {
+        businessId: shortIdForLog(businessId),
+        planId: shortIdForLog(planRow.id),
+        rolledBack: true,
+        ...supabaseErrorForLogs(optionError),
+      });
+      return {
+        ok: false,
+        error: optionError?.message ?? 'Could not save price options.',
+      };
+    }
+
+    const optionByName = new Map(
+      optionRows.map(row => [row.name.trim().toLowerCase(), row])
+    );
+    let firstPrice = true;
+    for (const option of priceOptions) {
+      const optionRow = optionByName.get(option.name.toLowerCase());
+      if (!optionRow) continue;
+      for (const price of option.prices) {
+        priceInserts.push({
+          plan_id: planRow.id,
+          business_id: businessId,
+          price_option_id: optionRow.id,
+          interval_unit: price.intervalUnit,
+          interval_count: price.intervalCount,
+          price_cents: price.priceCents,
+          ...membershipTaxColumns(price.priceCents, shopTax),
+          currency: 'usd',
+          is_default: firstPrice,
+        });
+        firstPrice = false;
+      }
+    }
+  } else {
+    priceInserts = input.cadenceOptions.map((option, index) => ({
+      plan_id: planRow.id,
+      business_id: businessId,
+      interval_unit: option.intervalUnit,
+      interval_count: option.intervalCount,
+      price_cents: option.priceCents,
+      ...membershipTaxColumns(option.priceCents, shopTax),
+      currency: 'usd',
+      is_default: index === 0,
+    }));
+  }
 
   const { data: priceData, error: priceError } = await membershipPlanPricesOf(
     supabase
@@ -147,6 +207,6 @@ export async function createMembershipPlanForBusiness(
 
   return {
     ok: true,
-    plan: mapMembershipPlanToOwner(sync.plan, sync.prices),
+    plan: mapMembershipPlanToOwner(sync.plan, sync.prices, 0, optionRows),
   };
 }

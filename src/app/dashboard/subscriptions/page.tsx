@@ -3,7 +3,6 @@ import { getOnboardingState } from '@/features/onboarding/utils/onboardingHelper
 import { logConnect } from '@/features/payments/server/connectOnboardingLog';
 import { syncConnectPaymentAccountForBusiness } from '@/features/payments/server/syncConnectPaymentAccount';
 import { OwnerSubscriptionsPage } from '@/features/subscriptions';
-import { listOwnerCustomerMemberships } from '@/features/subscriptions/server/listOwnerCustomerMemberships';
 import { loadMembershipsAccess } from '@/features/subscriptions/server/loadMembershipsAccess';
 import { loadOwnerMembershipsState } from '@/features/subscriptions/server/loadOwnerMembershipsState';
 import { requireDashboardPageAccess } from '@/features/team/server/requireDashboardPageAccess';
@@ -16,10 +15,11 @@ export const dynamic = 'force-dynamic';
 export default async function SubscriptionsDashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ connect?: string }>;
+  searchParams: Promise<{ connect?: string; tab?: string | string[] }>;
 }) {
   const params = await searchParams;
   const connectFlag = params?.connect;
+  const tabParam = Array.isArray(params?.tab) ? params.tab[0] : params?.tab;
   const supabase = await createSupabaseServerClient();
 
   const {
@@ -69,10 +69,9 @@ export default async function SubscriptionsDashboardPage({
     redirect(ROUTES.DASHBOARD.SUBSCRIPTIONS);
   }
 
-  const [loadResult, access, subscribersResult] = await Promise.all([
+  const [loadResult, access] = await Promise.all([
     loadOwnerMembershipsState(supabase, businessId),
     loadMembershipsAccess(supabase, user.id, businessId, user.email),
-    listOwnerCustomerMemberships(supabase, businessId),
   ]);
 
   if (!access.inRollout) {
@@ -83,9 +82,7 @@ export default async function SubscriptionsDashboardPage({
     <OwnerSubscriptionsPage
       loadResult={loadResult}
       access={access}
-      subscribers={
-        subscribersResult.ok ? subscribersResult.subscribers : undefined
-      }
+      initialTab={tabParam === 'subscribers' ? 'subscribers' : 'plans'}
     />
   );
 }
