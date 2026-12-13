@@ -31,7 +31,6 @@ export type DashboardNavItem = {
   requiresMemberships?: boolean;
   requiresTeamRollout?: boolean;
   requiresInvoicesRollout?: boolean;
-  requiresAssistantRollout?: boolean;
   requiresAvailability?: boolean;
   requiredPermission?: TeamPermission;
   activePathPrefix?: string;
@@ -96,7 +95,6 @@ const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: ROUTES.DASHBOARD.ASSISTANT,
     icon: LuBot as ComponentType<SVGProps<SVGSVGElement>>,
     requiresOnboarding: true,
-    requiresAssistantRollout: true,
     requiredPermission: 'customers.read',
     badge: 'beta',
     activePathPrefix: '/dashboard/assistant',
@@ -236,7 +234,6 @@ export function getVisibleDashboardNavItems({
   showMembershipsNav,
   showTeamNav = false,
   showInvoicesNav = true,
-  showAssistantNav = false,
   can,
 }: {
   hasShopAccess: boolean;
@@ -244,8 +241,6 @@ export function getVisibleDashboardNavItems({
   showTeamNav?: boolean;
   /** When false, Invoices stays out of the side nav. */
   showInvoicesNav?: boolean;
-  /** When false, Assistant stays out of the side nav. */
-  showAssistantNav?: boolean;
   can: (permission: TeamPermission) => boolean;
 }): DashboardNavItem[] {
   return DASHBOARD_NAV_ITEMS.filter(item => {
@@ -253,7 +248,6 @@ export function getVisibleDashboardNavItems({
     if (item.requiresMemberships && !showMembershipsNav) return false;
     if (item.requiresTeamRollout && !showTeamNav) return false;
     if (item.requiresInvoicesRollout && !showInvoicesNav) return false;
-    if (item.requiresAssistantRollout && !showAssistantNav) return false;
     if (item.requiresAvailability && !AVAILABILITY_FEATURE_ENABLED)
       return false;
     if (item.requiredPermission && !can(item.requiredPermission)) return false;
@@ -267,7 +261,6 @@ export function getVisibleDashboardNavEntries(args: {
   showMembershipsNav: boolean;
   showTeamNav?: boolean;
   showInvoicesNav?: boolean;
-  showAssistantNav?: boolean;
   can: (permission: TeamPermission) => boolean;
 }): DashboardNavEntry[] {
   const visible = getVisibleDashboardNavItems(args);

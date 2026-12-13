@@ -59,7 +59,6 @@ export interface DashboardSidebarProps {
   showMembershipsNav?: boolean;
   showTeamNav?: boolean;
   showInvoicesNav?: boolean;
-  showAssistantNav?: boolean;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
 }

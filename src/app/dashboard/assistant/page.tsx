@@ -1,6 +1,4 @@
-import { ROUTES } from '@/constants/routes';
 import { AssistantPage } from '@/features/assistant';
-import { isOwnerEmailAllowedForAssistantRollout } from '@/features/assistant/config/assistantRolloutAllowlist';
 import {
   ASSISTANT_BETA_CHAT_TURN_LIMIT,
   ASSISTANT_BETA_TEXT_LIMIT,
@@ -17,8 +15,6 @@ import { emptyAssistantToday } from '@/features/assistant/today/buildAssistantTo
 import { loadAssistantToday } from '@/features/assistant/today/loadAssistantToday';
 import { requireDashboardPageAccess } from '@/features/team/server/requireDashboardPageAccess';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
-import { createSupabaseServerClient } from '@/libs/supabase/server';
-import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,14 +37,6 @@ function emptyChatUsage(): AssistantChatUsage {
 }
 
 export default async function DashboardAssistantPage() {
-  const sessionClient = await createSupabaseServerClient();
-  const {
-    data: { user: sessionUser },
-  } = await sessionClient.auth.getUser();
-  if (!isOwnerEmailAllowedForAssistantRollout(sessionUser?.email)) {
-    redirect(ROUTES.DASHBOARD.MAIN);
-  }
-
   const { supabase, user, context } =
     await requireDashboardPageAccess('customers.read');
 

@@ -110,7 +110,6 @@ describe('getVisibleDashboardNavItems', () => {
       showMembershipsNav: true,
       showTeamNav: true,
       showInvoicesNav: true,
-      showAssistantNav: true,
       can: managerCan,
     }).map(item => item.name);
 
@@ -137,7 +136,6 @@ describe('getVisibleDashboardNavItems', () => {
     const entries = getVisibleDashboardNavEntries({
       hasShopAccess: true,
       showMembershipsNav: true,
-      showAssistantNav: true,
       can: ownerCan,
     });
     const money = entries.find(
@@ -234,22 +232,10 @@ describe('getVisibleDashboardNavItems', () => {
     expect(names).not.toContain('Team');
   });
 
-  it('hides Assistant when the rollout flag is off', () => {
+  it('shows Assistant for every shop with customer access', () => {
     const names = getVisibleDashboardNavItems({
       hasShopAccess: true,
       showMembershipsNav: false,
-      showAssistantNav: false,
-      can: ownerCan,
-    }).map(item => item.name);
-
-    expect(names).not.toContain('Assistant');
-  });
-
-  it('shows Assistant when the rollout flag is on', () => {
-    const names = getVisibleDashboardNavItems({
-      hasShopAccess: true,
-      showMembershipsNav: false,
-      showAssistantNav: true,
       can: ownerCan,
     }).map(item => item.name);
 

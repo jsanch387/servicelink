@@ -29,7 +29,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   showMembershipsNav = false,
   showTeamNav = false,
   showInvoicesNav = false,
-  showAssistantNav = false,
   collapsed = false,
   onToggleCollapsed,
 }) => {
@@ -41,7 +40,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     showMembershipsNav,
     showTeamNav,
     showInvoicesNav,
-    showAssistantNav,
     can: access.can,
   });
   const showSettings = hasShopAccess && access.can('team.manage');
