@@ -12,6 +12,7 @@ import {
   expirePastAppointmentRequests,
 } from '@/features/availability/services/expirePastAppointmentRequests';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
+import { assignedUserFilter } from '@/features/team/utils/bookingVisibility';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import { createSupabaseServerClient } from '@/libs/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
@@ -55,22 +56,31 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const scopedUserId = assignedUserFilter(
+      authResult.context,
+      parsed.query.assignedToMe
+    );
+    const query = scopedUserId
+      ? { ...parsed.query, assignedToMe: true }
+      : parsed.query;
     const page = await listBookingsForOwner(
       supabase,
       authResult.businessId,
-      parsed.query,
-      parsed.query.assignedToMe
-        ? { assignedUserId: authResult.context.userId }
-        : undefined
+      query,
+      scopedUserId ? { assignedUserId: scopedUserId } : undefined
     );
 
     let totalCount: number | null = null;
     // bookings is not in the hand-written Database type.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { count, error: countError } = await (supabase as any)
+    let countRequest = (supabase as any)
       .from('bookings')
       .select('id', { count: 'exact', head: true })
       .eq('business_id', authResult.businessId);
+    if (scopedUserId) {
+      countRequest = countRequest.eq('assigned_user_id', scopedUserId);
+    }
+    const { count, error: countError } = await countRequest;
     if (!countError && typeof count === 'number') {
       totalCount = count;
     }

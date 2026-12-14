@@ -39,6 +39,7 @@ import {
 } from '@/features/availability/booking/jobStatus';
 import { sendAndRecordSms } from '@/features/sms';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
+import { actorCanAccessBooking } from '@/features/team/utils/bookingVisibility';
 import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import { assertOwnerSmsSendRateLimits } from '@/server/rateLimit/ownerSmsSendRateLimit';
@@ -51,6 +52,7 @@ interface BookingForAction {
   job_status: string | null;
   customer_phone: string | null;
   customer_id: string | null;
+  assigned_user_id?: string | null;
 }
 
 export async function POST(
@@ -122,6 +124,7 @@ export async function POST(
         rawBody: body,
         auth,
         business,
+        access: resolved.context,
       });
     }
 
@@ -142,6 +145,7 @@ export async function POST(
         notify: body.notify,
         auth,
         business,
+        access: resolved.context,
       });
     }
 
@@ -165,7 +169,7 @@ export async function POST(
       (auth.supabase as any)
         .from('bookings')
         .select(
-          'id, business_id, status, job_status, customer_phone, customer_id'
+          'id, business_id, status, job_status, customer_phone, customer_id, assigned_user_id'
         )
         .eq('id', bookingId)
         .maybeSingle();
@@ -179,7 +183,11 @@ export async function POST(
 
     const booking = bookingData as BookingForAction | null;
 
-    if (!booking || booking.business_id !== business.id) {
+    if (
+      !booking ||
+      booking.business_id !== business.id ||
+      !actorCanAccessBooking(resolved.context, booking.assigned_user_id)
+    ) {
       return NextResponse.json(
         { success: false, error: 'Booking not found' },
         { status: 404 }

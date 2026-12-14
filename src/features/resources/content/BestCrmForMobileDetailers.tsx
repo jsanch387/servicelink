@@ -201,12 +201,12 @@ export function BestCrmForMobileDetailersContent() {
         </p>
         <ul className={listClasses}>
           <li>
-            <strong className="text-gray-300">Member</strong> — run assigned
-            jobs, take Tap to Pay, change assignee
+            <strong className="text-gray-300">Member</strong> — see and run only
+            assigned jobs, take Tap to Pay
           </li>
           <li>
-            <strong className="text-gray-300">Coordinator</strong> — plus
-            create, reschedule, and cancel
+            <strong className="text-gray-300">Coordinator</strong> — sees every
+            appointment, assigns, and can create, reschedule, and cancel
           </li>
           <li>
             <strong className="text-gray-300">Manager</strong> — plus customers,
@@ -214,12 +214,13 @@ export function BestCrmForMobileDetailersContent() {
           </li>
         </ul>
         <p className={pClasses}>
-          Assign jobs from the board. Filter “assigned to me.” Teammates get
-          email, in-app, and push when a job lands on them. Money still lands on
-          the owner’s Stripe. The calendar is shop-wide—not twelve personal
-          calendars. That is the truthful cap: four people, roles, assignment,
-          the same mobile app. It is enough to run a growing detailing shop
-          without a field-service maze.
+          The owner, a coordinator, or a manager assigns jobs from the board and
+          can filter “assigned to me.” A member only sees the jobs assigned to
+          them. Teammates get email, in-app, and push when a job lands on them.
+          Money still lands on the owner’s Stripe. There is one shop calendar,
+          not a personal calendar per person. That is the truthful cap: four
+          people, roles, assignment, the same mobile app. It is enough to run a
+          growing detailing shop without a field-service maze.
         </p>
       </section>
 

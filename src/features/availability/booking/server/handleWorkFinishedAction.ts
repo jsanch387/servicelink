@@ -6,6 +6,8 @@
 import { buildWorkFinishedSms, sendAndRecordSms, toE164 } from '@/features/sms';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import { assertOwnerSmsSendRateLimits } from '@/server/rateLimit/ownerSmsSendRateLimit';
+import type { DashboardAccessContext } from '@/features/team/types/dashboardAccess';
+import { actorCanAccessBooking } from '@/features/team/utils/bookingVisibility';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -23,6 +25,7 @@ interface BookingForWorkFinished {
   work_handoff_status: string | null;
   customer_phone: string | null;
   customer_id: string | null;
+  assigned_user_id?: string | null;
 }
 
 interface WorkFinishedAuth {
@@ -59,15 +62,16 @@ export async function handleWorkFinishedAction(opts: {
   notify: boolean;
   auth: WorkFinishedAuth;
   business: { id: string; business_name: string | null };
+  access: DashboardAccessContext;
 }): Promise<NextResponse> {
-  const { request, bookingId, notify, auth, business } = opts;
+  const { request, bookingId, notify, auth, business, access } = opts;
 
   const { data: bookingData, error: bookingError } =
     await // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (auth.supabase as any)
       .from('bookings')
       .select(
-        'id, business_id, status, job_status, work_handoff_status, customer_phone, customer_id'
+        'id, business_id, status, job_status, work_handoff_status, customer_phone, customer_id, assigned_user_id'
       )
       .eq('id', bookingId)
       .maybeSingle();
@@ -81,7 +85,11 @@ export async function handleWorkFinishedAction(opts: {
 
   const booking = bookingData as BookingForWorkFinished | null;
 
-  if (!booking || booking.business_id !== business.id) {
+  if (
+    !booking ||
+    booking.business_id !== business.id ||
+    !actorCanAccessBooking(access, booking.assigned_user_id)
+  ) {
     return NextResponse.json(
       { success: false, error: 'Booking not found' },
       { status: 404 }

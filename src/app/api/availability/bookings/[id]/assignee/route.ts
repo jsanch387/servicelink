@@ -1,8 +1,9 @@
 /**
  * PATCH /api/availability/bookings/:bookingId/assignee
  *
- * Owner or active member sets `bookings.assigned_user_id` via the service
- * role. Auth: Bearer (mobile) or cookies (web). Inbox, push, and email use
+ * Owner, coordinator, or manager sets `bookings.assigned_user_id` via the
+ * service role. Members cannot reassign. Auth: Bearer (mobile) or cookies
+ * (web). Inbox, push, and email use
  * `notifyAssigneeForJobAssigned` (skip unassign / self-assign / no-change).
  */
 
@@ -57,7 +58,7 @@ export async function PATCH(
 
     const resolved = await requireBusinessPermission(
       auth.supabase,
-      'bookings.read'
+      'bookings.assign'
     );
     if (!resolved.ok) {
       return NextResponse.json(

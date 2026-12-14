@@ -114,6 +114,13 @@ describe('handleJobCompletedAction tap_to_pay idempotency', () => {
       },
       auth: { user: { id: 'user-1' }, supabase: supabase as never },
       business: { id: 'biz-1', business_name: 'Acme' },
+      access: {
+        userId: 'user-1',
+        businessId: 'biz-1',
+        isOwner: true,
+        role: 'owner',
+        permissions: [],
+      },
     });
 
     expect(response.status).toBe(409);
@@ -151,6 +158,13 @@ describe('handleJobCompletedAction tap_to_pay idempotency', () => {
       },
       auth: { user: { id: 'user-1' }, supabase: supabase as never },
       business: { id: 'biz-1', business_name: 'Acme' },
+      access: {
+        userId: 'user-1',
+        businessId: 'biz-1',
+        isOwner: true,
+        role: 'owner',
+        permissions: [],
+      },
     });
 
     expect(response.status).toBe(200);

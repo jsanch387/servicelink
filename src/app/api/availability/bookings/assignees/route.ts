@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     const resolved = await requireBusinessPermission(
       auth.supabase,
-      'bookings.read'
+      'bookings.readAll'
     );
     if (!resolved.ok) {
       return NextResponse.json(

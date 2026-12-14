@@ -12,7 +12,7 @@ Set or clear who is on a job. Same write + email path as web. Do **not** `UPDATE
 
 `Authorization: Bearer <Supabase access_token>` (web also accepts cookies).
 
-Actor must be the shop owner or an active member of that booking’s shop. Do not send `businessId`.
+Actor must have `bookings.assign` (owner, coordinator, or manager). A member cannot reassign. Do not send `businessId`.
 
 ---
 
@@ -42,7 +42,7 @@ Unassign: `{ "assignedUserId": null }`. If set, the id must be the owner or an *
 | ------ | ------------------------------------------------------ |
 | `400`  | Missing body, or assignee is not owner / active member |
 | `401`  | Missing or invalid Bearer                              |
-| `403`  | Actor is not on this shop                              |
+| `403`  | Actor cannot assign on this shop                       |
 | `404`  | Booking missing or not on this shop                    |
 | `409`  | Booking is `completed` or `cancelled`                  |
 
