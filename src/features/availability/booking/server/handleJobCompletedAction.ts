@@ -39,6 +39,8 @@ import {
 } from '../workHandoffStatus';
 import { storeBookingTapToPayStripeFeeIfReported } from './storeBookingTapToPayStripeFee';
 import { verifyTapToPayPaymentIntent } from './verifyTapToPayPaymentIntent';
+import type { DashboardAccessContext } from '@/features/team/types/dashboardAccess';
+import { actorCanAccessBooking } from '@/features/team/utils/bookingVisibility';
 
 interface BookingForJobCompleted {
   id: string;
@@ -53,6 +55,7 @@ interface BookingForJobCompleted {
   discount_type?: string | null;
   discount_value?: number | null;
   discount_cents?: number | null;
+  assigned_user_id?: string | null;
 }
 
 interface BookingPaymentsRow {
@@ -115,8 +118,9 @@ export async function handleJobCompletedAction(opts: {
   rawBody: unknown;
   auth: JobCompletedAuth;
   business: { id: string; business_name: string | null };
+  access: DashboardAccessContext;
 }): Promise<NextResponse> {
-  const { request, bookingId, rawBody, auth, business } = opts;
+  const { request, bookingId, rawBody, auth, business, access } = opts;
   const requestId = getReviewInviteRequestId(request);
 
   const parsed = parseJobCompletedBody(rawBody);
@@ -142,7 +146,7 @@ export async function handleJobCompletedAction(opts: {
     (auth.supabase as any)
       .from('bookings')
       .select(
-        'id, business_id, status, job_status, work_handoff_status, service_price_cents, addon_details, job_details, discount_source, discount_type, discount_value, discount_cents'
+        'id, business_id, status, job_status, work_handoff_status, service_price_cents, addon_details, job_details, discount_source, discount_type, discount_value, discount_cents, assigned_user_id'
       )
       .eq('id', bookingId)
       .maybeSingle();
@@ -160,7 +164,11 @@ export async function handleJobCompletedAction(opts: {
 
   const booking = bookingData as BookingForJobCompleted | null;
 
-  if (!booking || booking.business_id !== business.id) {
+  if (
+    !booking ||
+    booking.business_id !== business.id ||
+    !actorCanAccessBooking(access, booking.assigned_user_id)
+  ) {
     logJobCompletedStage(trace, 'rejected', {
       httpStatus: 404,
       reason: 'Booking not found',

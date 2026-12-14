@@ -77,6 +77,8 @@ export function AvailabilityBookingsView({
   const canWriteBookings = access.can('bookings.write');
   const canDeleteBookings = access.can('bookings.delete');
   const canRunBookings = access.can('bookings.run');
+  const seesAllBookings = access.can('bookings.readAll');
+  const canAssignJobs = access.can('bookings.assign');
   const {
     bookings,
     isLoading,
@@ -94,11 +96,13 @@ export function AvailabilityBookingsView({
     updateBookingAssignee,
     deleteBooking,
   } = useAvailabilityBookings();
-  const { assignees } = useBookingAssignees();
-  const canAssignBookings = shopHasBookingAssignees(assignees);
+  const { assignees } = useBookingAssignees(seesAllBookings);
+  const shopAssignsJobs = shopHasBookingAssignees(assignees);
+  const canAssignBookings = canAssignJobs && shopAssignsJobs;
   const [activeTab, setActiveTab] =
     useState<BookingsStatusFilterValue>('upcoming');
-  const [assignedToMe, setAssignedToMe] = useState(false);
+  const [assignedToMeChoice, setAssignedToMeChoice] = useState(false);
+  const assignedToMe = seesAllBookings ? assignedToMeChoice : true;
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('list');
   const [selectedBooking, setSelectedBooking] =
     useState<AvailabilityBookingDisplay | null>(null);
@@ -350,10 +354,10 @@ export function AvailabilityBookingsView({
               onChange={setCalendarMode}
             />
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {canAssignBookings ? (
+              {seesAllBookings && shopAssignsJobs ? (
                 <BookingsAssignedToMeFilter
                   pressed={assignedToMe}
-                  onPressedChange={setAssignedToMe}
+                  onPressedChange={setAssignedToMeChoice}
                 />
               ) : null}
               <BookingsStatusFilter value={activeTab} onChange={setActiveTab} />

@@ -30,9 +30,12 @@ describe('team invite email template', () => {
     expect(text).not.toMatch(/you're invited|accept invite|get started/i);
 
     expect(html).toContain('Added to the team');
+    expect(html).toContain('Use the button below to access your account.');
     expect(html).toContain('Jose');
     expect(html).toContain('14 days');
-    expect(html).toContain(payload.inviteUrl);
+    expect(html).toContain(`href="${payload.inviteUrl}"`);
+    expect(html).toContain('Open team access');
+    expect(html.split(payload.inviteUrl).length - 1).toBe(1);
     expect(html).not.toMatch(/you're invited|accept invite|get started/i);
   });
 

@@ -78,11 +78,17 @@ The owner can SELECT their shop's invites. Writes go through the service role.
 
 `auth_is_active_business_member(business_id)` is true when the signed-in user has an **active** membership on that shop. The role does not matter. Member, coordinator, and manager all match.
 
-That helper allows SELECT on the job board and the shop rows needed to render it:
+That helper allows SELECT on the shop rows needed to render a job:
 
-- `bookings`, `booking_requests`
 - `business_profiles`, `business_availability`, `business_services`, `business_images`, `business_service_areas`
 - `maintenance_enrollments`, `public_analytics_events`
+
+`bookings` is narrower than that helper:
+
+- **Member:** only rows where `assigned_user_id` is that person
+- **Coordinator and manager:** every booking on the shop (`auth_is_active_shop_board`)
+
+`booking_requests` is the request inbox. Only coordinator and manager (and the owner) can SELECT those rows. A member cannot.
 
 It does **not** allow SELECT on customers, quotes, reviews, invoices, or expenses. Those member policies were removed.
 
@@ -128,6 +134,6 @@ The assignee trigger rejects anyone who is not the shop owner or an active membe
 
 ## What this repo still has as SQL
 
-[`migrations/`](./migrations/README.md) has the invite table, member SELECT for the job board, and the script that drops member SELECT on customers, quotes, and reviews.
+[`migrations/`](./migrations/README.md) has the invite table, member SELECT for the job board, the script that drops member SELECT on customers, quotes, and reviews, and the script that limits a member to bookings assigned to them.
 
 Do not treat a missing file in that folder as a missing production rule. The live database already has the role values, manager policies, and invoice manager SELECT described above.

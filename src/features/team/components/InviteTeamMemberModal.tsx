@@ -113,6 +113,7 @@ export const InviteTeamMemberModal: React.FC<InviteTeamMemberModalProps> = ({
           value={role}
           disabled={sending}
           error={roleError}
+          showDescription={false}
           onChange={next => {
             setRole(next);
             if (error) setError(null);

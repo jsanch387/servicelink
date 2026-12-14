@@ -118,6 +118,13 @@ function complete(rawBody: unknown) {
       supabase: makeAuthSupabase() as never,
     },
     business: { id: 'biz-1', business_name: 'Acme' },
+    access: {
+      userId: 'user-1',
+      businessId: 'biz-1',
+      isOwner: true,
+      role: 'owner',
+      permissions: [],
+    },
   });
 }
 

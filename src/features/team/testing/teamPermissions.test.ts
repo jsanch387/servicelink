@@ -24,6 +24,10 @@ describe('teamPermissions', () => {
     expect(can({ isOwner: false, permissions }, 'dashboard.read')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'bookings.read')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'bookings.run')).toBe(true);
+    expect(can({ isOwner: false, permissions }, 'bookings.readAll')).toBe(
+      false
+    );
+    expect(can({ isOwner: false, permissions }, 'bookings.assign')).toBe(false);
     expect(can({ isOwner: false, permissions }, 'quotes.read')).toBe(false);
     expect(can({ isOwner: false, permissions }, 'invoices.read')).toBe(false);
     expect(can({ isOwner: false, permissions }, 'expenses.read')).toBe(false);
@@ -40,7 +44,9 @@ describe('teamPermissions', () => {
     const permissions = permissionsForRole('coordinator');
 
     expect(can({ isOwner: false, permissions }, 'bookings.read')).toBe(true);
+    expect(can({ isOwner: false, permissions }, 'bookings.readAll')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'bookings.run')).toBe(true);
+    expect(can({ isOwner: false, permissions }, 'bookings.assign')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'bookings.write')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'bookings.delete')).toBe(true);
     expect(can({ isOwner: false, permissions }, 'customers.read')).toBe(false);
@@ -66,6 +72,8 @@ describe('teamPermissions', () => {
 
   it('narrows permission and role strings', () => {
     expect(isTeamPermission('bookings.read')).toBe(true);
+    expect(isTeamPermission('bookings.readAll')).toBe(true);
+    expect(isTeamPermission('bookings.assign')).toBe(true);
     expect(isTeamPermission('bookings.admin')).toBe(false);
     expect(isDashboardAccessRole('member')).toBe(true);
     expect(isDashboardAccessRole('coordinator')).toBe(true);
@@ -109,6 +117,12 @@ describe('teamPermissions', () => {
     expect(can({ isOwner: false, permissions: member }, 'bookings.run')).toBe(
       true
     );
+    expect(
+      can({ isOwner: false, permissions: member }, 'bookings.readAll')
+    ).toBe(false);
+    expect(
+      can({ isOwner: false, permissions: member }, 'bookings.assign')
+    ).toBe(false);
     expect(can({ isOwner: false, permissions: member }, 'bookings.write')).toBe(
       false
     );

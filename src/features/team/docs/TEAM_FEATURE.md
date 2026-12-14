@@ -14,7 +14,7 @@ The owner picks a role on the invite and can change it later from the Team page.
 
 Check a capability (`can(ctx, 'bookings.write')`). Do not check `role === 'member'`.
 
-A name on a job is a label, not a lock. If Alex is assigned and out sick, Jordan can still run the job.
+A name on a job is a lock for a Member. They only see and run appointments assigned to them. Coordinator and Manager can still open any job and change who is assigned.
 
 Team is a billing plan for shops that were not already using it. Shops with `team_included` keep invites on their current price. New shops buy Team, then each person on that shop uses the app with the owner's Pro tools. There are no per-person calendars.
 
@@ -26,16 +26,16 @@ A person can own a shop or be an active member of one shop. Not both. Accepting 
 
 The owner is the account that created the shop (`business_profiles.profile_id`). The owner is never a `business_members` row and is not an assignable role.
 
-| Product name | Stored role   | Who it is                                                                                  |
-| ------------ | ------------- | ------------------------------------------------------------------------------------------ |
-| Owner        | `owner`       | Created the shop. Every capability, including the four locks below.                        |
-| Member       | `member`      | Default. Sees every appointment. Runs the job, takes payment, and changes who is assigned. |
-| Coordinator  | `coordinator` | Same as Member, plus adding, rescheduling, canceling, and deleting appointments.           |
-| Manager      | `manager`     | Same as Coordinator, plus customers, quotes, invoices, expenses, reviews, and the shop.    |
+| Product name | Stored role   | Who it is                                                                                        |
+| ------------ | ------------- | ------------------------------------------------------------------------------------------------ |
+| Owner        | `owner`       | Created the shop. Every capability, including the four locks below.                              |
+| Member       | `member`      | Default. Sees the calendar for appointments assigned to them. Runs those jobs and takes payment. |
+| Coordinator  | `coordinator` | Sees every appointment. Can assign them, and add, reschedule, cancel, and delete.                |
+| Manager      | `manager`     | Same as Coordinator, plus customers, quotes, invoices, expenses, reviews, and the shop.          |
 
 | Request                                                                                    | Role        |
 | ------------------------------------------------------------------------------------------ | ----------- |
-| Hire who only completes appointments                                                       | Member      |
+| Hire who only works appointments assigned to them                                          | Member      |
 | Employee who needs to schedule or reschedule                                               | Coordinator |
 | Partner who needs to see every booking and adjust it                                       | Coordinator |
 | Trusted partner who should run the shop without billing, payouts, the team, or the account | Manager     |
@@ -63,7 +63,9 @@ Yes means the role includes that permission. `isOwner` grants every permission, 
 | ------------------------------------ | ------ | ----------- | ------- | ----- |
 | `dashboard.read`                     | Yes    | Yes         | Yes     | Yes   |
 | `bookings.read`                      | Yes    | Yes         | Yes     | Yes   |
+| `bookings.readAll`                   |        | Yes         | Yes     | Yes   |
 | `bookings.run`                       | Yes    | Yes         | Yes     | Yes   |
+| `bookings.assign`                    |        | Yes         | Yes     | Yes   |
 | `bookings.write`                     |        | Yes         | Yes     | Yes   |
 | `bookings.delete`                    |        | Yes         | Yes     | Yes   |
 | `customers.read` / `customers.write` |        |             | Yes     | Yes   |
@@ -80,7 +82,11 @@ Yes means the role includes that permission. `isOwner` grants every permission, 
 | `team.manage`                        |        |             |         | Yes   |
 | `account.delete`                     |        |             |         | Yes   |
 
-`bookings.run` is shop-wide. It is not limited to jobs assigned to that person. It covers on the way, started, finished, complete, collect pay, and change assignee.
+`bookings.read` opens the bookings page. `bookings.readAll` is the whole shop: every appointment on the list and the calendar. A member does not have it, so the list, the calendar, and job actions stay on rows where `assigned_user_id` is that person.
+
+`bookings.run` is on the way, started, finished, complete, and collect pay. For a member it only applies to an appointment assigned to them. Coordinator and manager can run any job.
+
+`bookings.assign` changes who is on a job. Coordinator, manager, and owner have it. Member does not.
 
 `bookings.write` is a new appointment, edit, reschedule, cancel, and accept a request. `bookings.delete` is a separate permission. Coordinator and manager have it. Member does not.
 
@@ -94,9 +100,9 @@ Full dashboard, including Payments, Subscriptions, Team, and Settings.
 
 ### Member and Coordinator
 
-Dashboard and Bookings. Coordinator extras are actions on the booking (create, reschedule, cancel, delete), not extra sidebar items.
+Dashboard and Bookings. The calendar stays for both. A member’s list and calendar contain only appointments assigned to them. A coordinator sees every appointment and can reassign. Coordinator extras are actions on the booking (create, reschedule, cancel, delete), not extra sidebar items.
 
-Home for a hire is the shop name and upcoming appointments. No share-link, revenue, upgrade, or owner quick actions.
+Home for a hire is the shop name and upcoming appointments. A member’s “Up next” list is only their assigned jobs. No share-link, revenue, upgrade, or owner quick actions.
 
 ### Manager
 
@@ -160,7 +166,7 @@ If they later start their own business, the owned shop wins. They are an owner o
 
 - `bookings.assigned_user_id` is a user id, or null (Unassigned). It can be the owner or an active member.
 - New public bookings stay Unassigned.
-- Anyone with `bookings.run` can set, change, or clear the name on a job that is not completed. Completed jobs keep the person who ran them.
+- `bookings.assign` sets, changes, or clears the name on a job that is not completed. Completed jobs keep the person who ran them. Members cannot reassign.
 - Status does not reset when the name changes.
 - A removed person stays on past, completed, and cancelled jobs as a former label. Upcoming confirmed jobs are cleared to Unassigned.
 - `bookings.created_by_user_id` is who created the appointment. The server sets it. It is not shown in the product. Removing a teammate does not clear it. Customer and system bookings stay null.
@@ -222,17 +228,17 @@ After a new invite and accept, the same membership row becomes `active` again an
 
 Auth is web cookies or `Authorization: Bearer <Supabase access_token>`.
 
-| Method | Path                                      | Who               | What                                                                        |
-| ------ | ----------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
-| GET    | `/api/team/members`                       | Owner             | Active members and pending invites                                          |
-| PATCH  | `/api/team/members`                       | Owner             | `{ id, source, name?, role? }`. Updates the invite name, the role, or both. |
-| POST   | `/api/team/invites`                       | Owner             | `{ email, name, role? }`. Send or resend.                                   |
-| POST   | `/api/team/invites/accept`                | Signed-in invitee | `{ token }`. Join or rejoin. Copies the invite role.                        |
-| POST   | `/api/team/remove`                        | Owner             | `{ id, source }`. Revoke a pending invite or remove an active member.       |
-| GET    | `/api/availability/bookings`              | `bookings.read`   | List and calendar. `assignedToMe=true` filters to the signed-in user.       |
-| GET    | `/api/availability/bookings/assignees`    | `bookings.read`   | Owner, active members, and former labels                                    |
-| PATCH  | `/api/availability/bookings/:id/assignee` | `bookings.run`    | `{ assignedUserId }`                                                        |
-| POST   | `/api/availability/bookings/:id/actions`  | `bookings.run`    | On the way, started, finished, complete                                     |
+| Method | Path                                      | Who                | What                                                                                                        |
+| ------ | ----------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/team/members`                       | Owner              | Active members and pending invites                                                                          |
+| PATCH  | `/api/team/members`                       | Owner              | `{ id, source, name?, role? }`. Updates the invite name, the role, or both.                                 |
+| POST   | `/api/team/invites`                       | Owner              | `{ email, name, role? }`. Send or resend.                                                                   |
+| POST   | `/api/team/invites/accept`                | Signed-in invitee  | `{ token }`. Join or rejoin. Copies the invite role.                                                        |
+| POST   | `/api/team/remove`                        | Owner              | `{ id, source }`. Revoke a pending invite or remove an active member.                                       |
+| GET    | `/api/availability/bookings`              | `bookings.read`    | List and calendar. Members are forced to their own rows. `assignedToMe=true` is optional for everyone else. |
+| GET    | `/api/availability/bookings/assignees`    | `bookings.readAll` | Owner, active members, and former labels                                                                    |
+| PATCH  | `/api/availability/bookings/:id/assignee` | `bookings.assign`  | `{ assignedUserId }`                                                                                        |
+| POST   | `/api/availability/bookings/:id/actions`  | `bookings.run`     | On the way, started, finished, complete. Members only on an assigned job.                                   |
 
 Create, edit, reschedule, cancel, and delete require `bookings.write` or `bookings.delete`, then write with the service role for that shop. A hire's session is not granted booking UPDATE or DELETE in the database.
 
@@ -246,8 +252,9 @@ A hire logs in with the same account and works the owner's shop.
 
 - Resolve owner shop or active membership. Do not send a hire through owner onboarding.
 - Show the screens that role can open. Hide the rest.
-- Show every job. “Assigned to me” is a filter.
-- Anyone with `bookings.run` can run any job.
+- Members see only appointments assigned to them, including on the calendar.
+- Coordinator and manager see every job. “Assigned to me” is a filter for them.
+- A member can run only a job assigned to them. Coordinator and manager can run any job.
 - Collect pay as the shop. Do not open Revenue or Stripe settings.
 - Invite may omit `role`. Omitted means Member.
 - If they were removed, they are not on the shop.
@@ -257,7 +264,7 @@ A hire logs in with the same account and works the owner's shop.
 ## Not in this feature
 
 - Per-person calendars or a capacity count
-- Treating the assignee as a lock
+- Treating the assignee as a lock for coordinator or manager
 - Auto-claim on On the way
 - A ping when a booking arrives unassigned
 - Showing who created the appointment

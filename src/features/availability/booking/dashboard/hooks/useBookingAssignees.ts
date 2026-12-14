@@ -4,9 +4,9 @@ import { API_ROUTES } from '@/constants/routes';
 import type { BookingAssigneeOption } from '@/features/team/types/bookingAssignee';
 import { useCallback, useEffect, useState } from 'react';
 
-export function useBookingAssignees() {
+export function useBookingAssignees(enabled = true) {
   const [assignees, setAssignees] = useState<BookingAssigneeOption[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
 
   const fetchAssignees = useCallback(async () => {
     setIsLoading(true);
@@ -29,8 +29,13 @@ export function useBookingAssignees() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setAssignees([]);
+      setIsLoading(false);
+      return;
+    }
     void fetchAssignees();
-  }, [fetchAssignees]);
+  }, [enabled, fetchAssignees]);
 
   return { assignees, isLoading, refetch: fetchAssignees };
 }

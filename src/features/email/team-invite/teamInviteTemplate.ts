@@ -24,11 +24,18 @@ function expiryLabel(days: number): string {
   return count === 1 ? '1 day' : `${count} days`;
 }
 
-function bodyCopy(payload: TeamInviteEmailPayload): string {
+function bodyCopy(
+  payload: TeamInviteEmailPayload,
+  action: 'link' | 'button'
+): string {
   const business = shopName(payload.businessName);
   const name = payload.recipientName.trim();
   const hello = name ? `Hi ${name},` : 'Hi,';
-  return `${hello} ${business} added you to their team. Open the link below to access your account. The link expires in ${expiryLabel(payload.expiresInDays)}.`;
+  const open =
+    action === 'button'
+      ? 'Use the button below to access your account.'
+      : 'Open the link below to access your account.';
+  return `${hello} ${business} added you to their team. ${open} The link expires in ${expiryLabel(payload.expiresInDays)}.`;
 }
 
 export function getTeamInviteEmailSubject(businessName: string): string {
@@ -45,7 +52,7 @@ export function buildTeamInviteEmailPlainText(
   return [
     'Added to the team',
     '',
-    bodyCopy(payload),
+    bodyCopy(payload, 'link'),
     '',
     `Name: ${name}`,
     `Shop: ${business}`,
@@ -67,7 +74,6 @@ export function buildTeamInviteEmailHtml(
   const name = personName(payload.recipientName);
   const expires = expiryLabel(payload.expiresInDays);
   const inviteUrl = payload.inviteUrl.trim();
-  const safeUrl = escapeHtml(inviteUrl);
   const year = new Date().getFullYear();
 
   const details = [
@@ -79,13 +85,10 @@ export function buildTeamInviteEmailHtml(
   return wrapServiceLinkEmail({
     title: 'Added to the team',
     heading: 'Added to the team',
-    subtitle: bodyCopy(payload),
+    subtitle: bodyCopy(payload, 'button'),
     bodyHtml: `
       ${serviceLinkEmailSection('Details', details, { isFirst: true })}
       ${serviceLinkEmailCta(inviteUrl, 'Open team access')}
-      <p style="${MUTED}word-break:break-all;">
-        <a href="${safeUrl}" style="color:#a3a3a3;text-decoration:underline;">${safeUrl}</a>
-      </p>
       <p style="${MUTED}">
         If you were not expecting this, you can ignore this email.
       </p>

@@ -14,7 +14,10 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
-    const resolved = await requireBusinessPermission(supabase, 'bookings.read');
+    const resolved = await requireBusinessPermission(
+      supabase,
+      'bookings.readAll'
+    );
 
     if (!resolved.ok) {
       return NextResponse.json(

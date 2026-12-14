@@ -2,7 +2,9 @@
 export const TEAM_PERMISSIONS = [
   'dashboard.read',
   'bookings.read',
+  'bookings.readAll',
   'bookings.run',
+  'bookings.assign',
   'bookings.write',
   'bookings.delete',
   'customers.read',
@@ -36,10 +38,13 @@ export const DASHBOARD_ACCESS_ROLES = [
 ] as const;
 export type DashboardAccessRole = (typeof DASHBOARD_ACCESS_ROLES)[number];
 
-/** Hired help: the board and the job — not the owner’s CRM / quotes / reviews. */
+/** Open the bookings page. Members only receive rows assigned to them. */
 const MEMBER_READ: TeamPermission[] = ['dashboard.read', 'bookings.read'];
 
 const JOB_RUN: TeamPermission[] = ['bookings.run'];
+
+/** Whole shop board: every appointment, and who is assigned to it. */
+const SHOP_BOARD: TeamPermission[] = ['bookings.readAll', 'bookings.assign'];
 
 const SHOP_SETUP: TeamPermission[] = [
   'profile.write',
@@ -51,6 +56,7 @@ const SHOP_SETUP: TeamPermission[] = [
 const COORDINATOR: TeamPermission[] = [
   ...MEMBER_READ,
   ...JOB_RUN,
+  ...SHOP_BOARD,
   'bookings.write',
   'bookings.delete',
 ];

@@ -115,6 +115,18 @@ describe('TeamDashboardPage', () => {
       screen.getByRole('button', { name: 'Invite team member' })
     );
     const inviteDialog = screen.getByRole('dialog');
+    expect(
+      within(inviteDialog).queryByText(/Sees appointments assigned to them/)
+    ).toBeNull();
+    await user.click(
+      within(inviteDialog).getByRole('button', { name: 'Role' })
+    );
+    expect(
+      screen.getByRole('option', { name: /Sees appointments assigned to them/ })
+    ).toBeTruthy();
+    await user.click(
+      within(inviteDialog).getByRole('button', { name: 'Role' })
+    );
     await user.type(
       within(inviteDialog).getByPlaceholderText('Full name'),
       'Alex Rivera'
