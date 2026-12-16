@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, GlassCard, Modal } from '@/components/shared';
+import { getProfileLogoDisplaySrc } from '@/features/business-profile/utils/workPhotoSrc';
 import { useUploadLogo } from '@/features/media/hooks';
 import { CameraIcon, TrashIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
@@ -142,6 +143,10 @@ export const ProfileImageSection: React.FC<ProfileImageSectionProps> = ({
     setSelectedFile(null);
   };
 
+  const logoUrl =
+    (businessProfile.logo_url as string | undefined)?.trim() || '';
+  const logoDisplaySrc = logoUrl ? getProfileLogoDisplaySrc(logoUrl) : '';
+
   return (
     <div className="w-full max-w-full text-left">
       <p className="text-sm font-medium text-gray-200">Logo</p>
@@ -150,17 +155,14 @@ export const ProfileImageSection: React.FC<ProfileImageSectionProps> = ({
         <div onClick={openModal} className="relative group cursor-pointer">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden flex items-center justify-center border border-white/10 bg-white/[0.04] flex-shrink-0">
-              {businessProfile.logo_url &&
-              (businessProfile.logo_url as string).trim() ? (
+              {logoDisplaySrc ? (
                 <Image
-                  src={businessProfile.logo_url as string}
+                  src={logoDisplaySrc}
                   alt="Logo"
                   width={96}
                   height={96}
                   className="w-full h-full object-cover"
-                  unoptimized={(businessProfile.logo_url as string).startsWith(
-                    'http'
-                  )}
+                  unoptimized={logoDisplaySrc.startsWith('http')}
                   loading="lazy"
                   decoding="async"
                 />
@@ -212,12 +214,19 @@ export const ProfileImageSection: React.FC<ProfileImageSectionProps> = ({
               <div className="flex justify-center">
                 <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden relative border-2 sm:border-4 border-white/10 bg-white/[0.04]">
                   <Image
-                    src={tempLogo}
+                    src={
+                      tempLogo.startsWith('data:')
+                        ? tempLogo
+                        : getProfileLogoDisplaySrc(tempLogo)
+                    }
                     alt="Logo Preview"
                     width={128}
                     height={128}
                     className="w-full h-full object-cover"
-                    unoptimized={tempLogo.startsWith('http')}
+                    unoptimized={
+                      tempLogo.startsWith('http') ||
+                      tempLogo.startsWith('data:')
+                    }
                     loading="lazy"
                     decoding="async"
                   />

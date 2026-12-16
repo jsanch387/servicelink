@@ -77,7 +77,7 @@ Do not claim: unlimited users, personal calendars, PTO per hire, capacity = head
 | Public booking / business page | Free after onboarding  | `[business-slug]/page.tsx`                |
 | Custom slug                    | Free                   | Business profile                          |
 | Service area                   | Free                   | `business-profile/`                       |
-| Portfolio                      | Free 4 / Pro 8         | `FREE_MAX_PORTFOLIO_IMAGES`               |
+| Portfolio                      | Free 4 / Pro 15        | `FREE_MAX_PORTFOLIO_IMAGES`               |
 | Sale banner                    | Pro                    | `loadPublicActiveSale.ts`                 |
 | Link-view analytics            | Free 24h; Pro 7d / 30d | `analytics/constants.ts`                  |
 | Spanish on the booking page    | Free (owner setting)   | `DashboardProfileBookingLanguageCard.tsx` |

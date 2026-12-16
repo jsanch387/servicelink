@@ -2,10 +2,15 @@
 
 import { Button, GlassCard } from '@/components/shared';
 import { MediaService } from '@/features/media';
+import {
+  gallerySelectionNeedsPrepare,
+  isGalleryUploadFile,
+  prepareGallerySelection,
+} from '@/features/media/prepareGallerySelection';
 import { useUploadPortfolio } from '@/features/media/useUploadPortfolio';
 import { CameraIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
-import React, { memo, useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { BusinessImagesService } from '../services/businessImagesService';
 import { PortfolioImage } from '../types/portfolio';
 import { saveStepAndProgress } from '../utils/onboardingHelpers';
@@ -54,7 +59,12 @@ const SmartImagePreview: React.FC<{
           decoding="async"
           placeholder="blur"
           blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
-          unoptimized={typeof src === 'string' && src.startsWith('http')}
+          unoptimized={
+            typeof src === 'string' &&
+            (src.startsWith('http') ||
+              src.startsWith('blob:') ||
+              src.startsWith('data:'))
+          }
           onError={e => {
             e.currentTarget.src =
               'https://placehold.co/600x600/374151/E5E7EB?text=No+Preview';
@@ -126,7 +136,14 @@ const EnhancedImageUpload: React.FC<{
   disabled: boolean;
   imageCount: number;
   maxImages: number;
-}> = ({ onImageSelect, disabled, imageCount, maxImages }) => {
+  isPreparing?: boolean;
+}> = ({
+  onImageSelect,
+  disabled,
+  imageCount,
+  maxImages,
+  isPreparing = false,
+}) => {
   const [dragActive, setDragActive] = useState(false);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -158,19 +175,19 @@ const EnhancedImageUpload: React.FC<{
   };
 
   const isAtLimit = imageCount >= maxImages;
-  const effectiveDisabled = disabled || isAtLimit;
+  const effectiveDisabled = disabled || isAtLimit || isPreparing;
 
   return (
     <label
       className={`
         flex flex-col items-center justify-center w-full min-h-[120px] sm:min-h-[140px] p-5 sm:p-6 transition duration-200
-        border-2 border-dashed rounded-xl cursor-pointer touch-manipulation
+        border-2 border-dashed rounded-xl touch-manipulation
         ${
           effectiveDisabled
             ? 'opacity-50 cursor-not-allowed border-white/10 bg-white/[0.02]'
             : dragActive
-              ? 'border-white/30 bg-white/[0.04]'
-              : 'border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04] active:bg-white/[0.06]'
+              ? 'cursor-pointer border-white/30 bg-white/[0.04]'
+              : 'cursor-pointer border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04] active:bg-white/[0.06]'
         }
       `}
       htmlFor="file-upload"
@@ -185,19 +202,23 @@ const EnhancedImageUpload: React.FC<{
       <p className="text-sm font-medium text-white">
         {isAtLimit
           ? `Max reached (${maxImages})`
-          : dragActive
-            ? 'Drop here'
-            : 'Add photo'}
+          : isPreparing
+            ? 'Preparing photo…'
+            : dragActive
+              ? 'Drop here'
+              : 'Add photo'}
       </p>
       <p className="text-xs text-gray-500 mt-0.5">
         {isAtLimit
           ? 'Add more later in profile'
-          : `JPG, PNG · 10MB max · ${imageCount}/${maxImages}`}
+          : isPreparing
+            ? 'Converting this iPhone photo'
+            : `JPG, PNG · 10MB max · ${imageCount}/${maxImages}`}
       </p>
       <input
         id="file-upload"
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         className="hidden"
         onChange={handleFileChange}
         disabled={effectiveDisabled}
@@ -218,6 +239,8 @@ export const Step4Portfolio: React.FC<Step4PortfolioProps> = ({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [removedImages, setRemovedImages] = useState<PortfolioImage[]>([]);
   const [deletingImages, setDeletingImages] = useState<Set<string>>(new Set());
+  const [isPreparing, setIsPreparing] = useState(false);
+  const preparingRef = useRef(false);
 
   // Use the portfolio upload hook
   const { uploadPortfolio, isUploading: isUploadingPortfolio } =
@@ -247,8 +270,9 @@ export const Step4Portfolio: React.FC<Step4PortfolioProps> = ({
     loadExistingImages();
   }, [businessProfileId]);
 
-  const handleImageSelect = (file: File) => {
-    // Check image limit for onboarding (4 images max)
+  const handleImageSelect = async (file: File) => {
+    if (preparingRef.current) return;
+
     if (images.length >= 4) {
       setError(
         'You can upload up to 4 images during onboarding. You can add more later in your profile settings.'
@@ -256,79 +280,51 @@ export const Step4Portfolio: React.FC<Step4PortfolioProps> = ({
       return;
     }
 
-    // Validate file size (10MB max)
     if (file.size > 10 * 1024 * 1024) {
       setError('File size must be less than 10MB');
       return;
     }
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
+    if (!isGalleryUploadFile(file)) {
       setError('Please select an image file');
       return;
     }
 
+    const heic = gallerySelectionNeedsPrepare(file);
+    if (heic) {
+      preparingRef.current = true;
+      setIsPreparing(true);
+      setError('');
+    }
+
     try {
-      // Create appropriate preview based on file type
-      let previewUrl: string;
-
-      // Check if it's a HEIC file (iPhone photos)
-      const isHeic =
-        file.type === 'image/heic' ||
-        file.type === 'image/heif' ||
-        file.name.toLowerCase().endsWith('.heic') ||
-        file.name.toLowerCase().endsWith('.heif');
-
-      if (isHeic) {
-        // HEIC files: Show professional placeholder (browsers can't display HEIC)
-        previewUrl = createHeicPlaceholder(file.name);
-      } else {
-        // Regular images: Show actual preview
-        previewUrl = URL.createObjectURL(file);
+      const prepared = await prepareGallerySelection(file);
+      if (!prepared.success) {
+        setError(prepared.error);
+        return;
       }
 
-      // Create temporary storage path for preview
-      const tempStoragePath = `portfolio/${businessProfileId}/${Date.now()}-${file.name}`;
-
-      const newImage: PortfolioImage = {
-        id: `temp-${Date.now()}`,
-        storage_path: tempStoragePath,
-        position: images.length + 1,
-        preview_url: previewUrl,
-      };
-
-      setImages(prev => [...prev, newImage]);
-      setSelectedFiles(prev => [...prev, file]);
+      setImages(prev => [
+        ...prev,
+        {
+          id: `temp-${Date.now()}`,
+          storage_path: `portfolio/${businessProfileId}/${Date.now()}-${prepared.file.name}`,
+          position: prev.length + 1,
+          preview_url: prepared.previewUrl,
+        },
+      ]);
+      setSelectedFiles(prev => [...prev, prepared.file]);
       setError('');
     } catch {
-      setError('Error processing image. Please try again.');
+      setError(
+        'Could not prepare this image for upload. Try a different photo.'
+      );
+    } finally {
+      if (heic) {
+        preparingRef.current = false;
+        setIsPreparing(false);
+      }
     }
-  };
-
-  const createHeicPlaceholder = (fileName: string): string => {
-    const svg = `
-      <svg width="400" height="400" xmlns="http://www.w3.org/2000/svg">
-        <!-- Background matching app's neutral-900 -->
-        <rect width="100%" height="100%" fill="#171717"/>
-
-        <!-- Main container matching app's neutral-900 with neutral-700 border -->
-        <rect x="40" y="40" width="320" height="320" fill="#171717" rx="16" stroke="#404040" stroke-width="1"/>
-
-        <!-- Image icon in neutral colors -->
-        <rect x="160" y="140" width="80" height="60" fill="#404040" rx="8"/>
-        <rect x="170" y="150" width="60" height="40" fill="#525252" rx="4"/>
-        <circle cx="200" cy="170" r="6" fill="#737373"/>
-
-        <!-- File name in app's foreground color -->
-        <text x="200" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#ededed" text-anchor="middle">${fileName}</text>
-
-        <!-- Status message using app's neutral colors -->
-        <rect x="50" y="270" width="300" height="60" fill="#262626" rx="12" stroke="#404040" stroke-width="1"/>
-        <text x="200" y="295" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="500" fill="#f97316" text-anchor="middle">Preview will show after saving</text>
-        <text x="200" y="315" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3" text-anchor="middle">Image will be converted to JPEG format</text>
-      </svg>
-    `;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   };
 
   const removeImage = useCallback(
@@ -421,9 +417,17 @@ export const Step4Portfolio: React.FC<Step4PortfolioProps> = ({
         });
 
         if (!uploadResult.every(r => r.success)) {
-          const failedCount = uploadResult.filter(r => !r.success).length;
+          const failed = uploadResult.filter(r => !r.success);
+          const detail = [
+            ...new Set(
+              failed
+                .map(item => item.error?.trim())
+                .filter((message): message is string => Boolean(message))
+            ),
+          ].join(' ');
           setError(
-            `${failedCount} of ${uploadResult.length} images failed to upload. Please try again.`
+            detail ||
+              `${failed.length} of ${uploadResult.length} images failed to upload. Please try again.`
           );
           setIsLoading(false);
           return;
@@ -554,6 +558,7 @@ export const Step4Portfolio: React.FC<Step4PortfolioProps> = ({
             disabled={isLoading || isUploadingPortfolio}
             imageCount={images.length}
             maxImages={4}
+            isPreparing={isPreparing}
           />
         </div>
 

@@ -71,7 +71,7 @@ export const FREE_TIER_SERVICE_LIMIT_USER_MESSAGE =
 /** Free plan: max portfolio images (edit + public display). */
 export const FREE_MAX_PORTFOLIO_IMAGES = 4;
 /** Pro plan: max portfolio images (edit + public display). */
-export const PRO_MAX_PORTFOLIO_IMAGES = 8;
+export const PRO_MAX_PORTFOLIO_IMAGES = 15;
 
 /** Pro plan feature item (highlight = main reason to upgrade, e.g. bold). */
 export interface ProFeatureItem {

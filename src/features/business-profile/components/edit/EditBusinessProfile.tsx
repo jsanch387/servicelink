@@ -76,10 +76,8 @@ import { EditProfileActionBar } from './EditProfileActionBar';
  * Converts HEIC files (iPhone photos) to JPEG before upload.
  * This ensures compatibility across all browsers and platforms.
  *
- * Process:
- * 1. User selects HEIC file → Shows professional placeholder preview
- * 2. User clicks Save → HEIC files converted to JPEG on server
- * 3. JPEG files uploaded to Supabase → Works everywhere
+ * iPhone photos are converted when they are chosen so the grid can show them.
+ * Save still converts any HEIC that was not prepared yet.
  */
 const convertHeicFiles = async (files: File[]): Promise<File[]> => {
   const convertedFiles: File[] = [];
@@ -379,6 +377,21 @@ export const EditBusinessProfile: React.FC<EditBusinessProfileProps> = ({
 
     try {
       let finalFormData = formData;
+      const pendingPreviews = formData.images.filter(img =>
+        img.id?.toString().startsWith('preview-')
+      );
+
+      if (
+        pendingPreviews.length > 0 &&
+        selectedFiles.length !== pendingPreviews.length
+      ) {
+        const uploadErrors = [
+          'A gallery photo was not ready to save. Remove it and add it again.',
+        ];
+        setErrors(uploadErrors);
+        setActiveTab(tabForSaveErrors(uploadErrors));
+        return;
+      }
 
       // First, upload any pending portfolio images to storage
       if (selectedFiles.length > 0) {
@@ -424,8 +437,15 @@ export const EditBusinessProfile: React.FC<EditBusinessProfileProps> = ({
           setFormData(finalFormData);
           setSelectedFiles([]);
         } else {
+          const detail = [
+            ...new Set(
+              result
+                .map(item => item.error?.trim())
+                .filter((message): message is string => Boolean(message))
+            ),
+          ].join(' ');
           const uploadErrors = [
-            'Failed to upload gallery images. Please try again.',
+            detail || 'Failed to upload gallery images. Please try again.',
           ];
           setErrors(uploadErrors);
           setActiveTab(tabForSaveErrors(uploadErrors));

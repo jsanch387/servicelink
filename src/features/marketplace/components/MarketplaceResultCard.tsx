@@ -123,7 +123,7 @@ export function MarketplaceResultCard({
                   alt=""
                   fill
                   sizes={imageSizes}
-                  quality={75}
+                  unoptimized={src.startsWith('http')}
                   priority={priority && index === 0}
                   loading={priority && index === 0 ? 'eager' : 'lazy'}
                   className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
@@ -146,7 +146,7 @@ export function MarketplaceResultCard({
                   alt=""
                   fill
                   sizes="44px"
-                  quality={75}
+                  unoptimized={business.logoUrl.startsWith('http')}
                   loading="lazy"
                   className="object-cover"
                 />

@@ -1,4 +1,5 @@
 import { resolveBusinessProfileUrl } from '@/features/availability/booking/server/buildInvoiceSnapshot';
+import { getProfileLogoDisplaySrc } from '@/features/business-profile/utils/workPhotoSrc';
 import { MediaService } from '@/features/media/media.service';
 import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -75,7 +76,12 @@ export async function loadPublicPaymentRequestByShortCode(
   } | null;
   const businessName = profile?.business_name?.trim() || 'the business';
   const logoPath = profile?.logo_path?.trim() || '';
-  const logoUrl = logoPath ? MediaService.getPublicUrl(logoPath) : null;
+  const logoObjectUrl = logoPath
+    ? MediaService.getPublicUrl(logoPath, false)
+    : null;
+  const logoUrl = logoObjectUrl
+    ? getProfileLogoDisplaySrc(logoObjectUrl)
+    : null;
   const bookingUrl = resolveBusinessProfileUrl({
     businessLink: profile?.business_link,
     businessSlug: profile?.business_slug,

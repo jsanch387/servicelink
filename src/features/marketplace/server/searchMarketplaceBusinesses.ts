@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { hasDetailingMarketplaceListing } from '@/constants/businessSpecialties';
+import {
+  getProfileLogoDisplaySrc,
+  getWorkPhotoThumbSrc,
+} from '@/features/business-profile/utils/workPhotoSrc';
 import { isProAccess } from '@/features/pricing/utils/isProAccess';
 import { isPublicBusinessProfileLive } from '@/features/pricing/utils/publicBusinessProfileLive';
 import { MEDIA_CONFIG } from '@/features/media/media.types';
@@ -71,6 +75,24 @@ function publicStorageUrl(
   if (!trimmed) return null;
   return admin.storage.from(MEDIA_CONFIG.bucketName).getPublicUrl(trimmed).data
     .publicUrl;
+}
+
+/** Card photos use the same 640 gallery thumb as the booking link. */
+function portfolioDisplayUrl(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  path: string | null
+): string | null {
+  const url = publicStorageUrl(admin, path);
+  return url ? getWorkPhotoThumbSrc(url) : null;
+}
+
+/** Logos use the same 256 render as the booking link. */
+function logoDisplayUrl(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  path: string | null
+): string | null {
+  const url = publicStorageUrl(admin, path);
+  return url ? getProfileLogoDisplaySrc(url) : null;
 }
 
 function matchesLegacyTextLocation(
@@ -322,7 +344,7 @@ export async function searchMarketplaceBusinesses(
 
       const path = image.storage_path?.trim();
       if (!path) continue;
-      const url = publicStorageUrl(admin, path);
+      const url = portfolioDisplayUrl(admin, path);
       if (!url) continue;
 
       existing.push(url);
@@ -383,8 +405,8 @@ export async function searchMarketplaceBusinesses(
             serviceAreaLabelByBusinessId.get(candidate.id) ||
             candidate.service_area,
           locationMode: candidate.service_location_mode || 'both',
-          logoUrl: publicStorageUrl(admin, candidate.logo_path),
-          bannerUrl: publicStorageUrl(admin, candidate.banner_path),
+          logoUrl: logoDisplayUrl(admin, candidate.logo_path),
+          bannerUrl: portfolioDisplayUrl(admin, candidate.banner_path),
           portfolioUrls: imagesByBusiness.get(candidate.id) ?? [],
           services: servicesByPrice.slice(0, 3).map(service => ({
             id: service.id,

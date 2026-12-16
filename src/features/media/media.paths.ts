@@ -35,7 +35,7 @@ export function generateStoragePath(
 /**
  * Gets file extension from MIME type
  */
-function getExtensionFromMimeType(mimeType: string): string {
+export function getExtensionFromMimeType(mimeType: string): string {
   const mimeToExt: Record<string, string> = {
     'image/jpeg': 'jpg',
     'image/jpg': 'jpg',
@@ -46,6 +46,18 @@ function getExtensionFromMimeType(mimeType: string): string {
   };
 
   return mimeToExt[mimeType.toLowerCase()] || 'jpg';
+}
+
+/** Points a storage path at the file we actually upload. */
+export function storagePathForPreparedFile(
+  storagePath: string,
+  file: File
+): string {
+  const extension = getExtensionFromMimeType(file.type);
+  if (/\.[^./]+$/.test(storagePath)) {
+    return storagePath.replace(/\.[^./]+$/, `.${extension}`);
+  }
+  return `${storagePath}.${extension}`;
 }
 
 /**
