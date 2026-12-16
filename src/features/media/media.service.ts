@@ -51,18 +51,23 @@ export class MediaService {
         data.file,
         newStoragePath
       );
-      if (!uploadResult.success) {
-        return uploadResult;
+      if (!uploadResult.success || !uploadResult.storagePath) {
+        return {
+          success: false,
+          error: uploadResult.error || 'Logo upload failed',
+        };
       }
+
+      const storedPath = uploadResult.storagePath;
 
       // Update database with new logo path
       const dbResult = await MediaDatabase.updateBusinessLogo(
         data.businessId,
-        newStoragePath
+        storedPath
       );
       if (!dbResult.success) {
         // If DB update fails, clean up the newly uploaded file
-        await MediaStorage.deleteFile(newStoragePath);
+        await MediaStorage.deleteFile(storedPath);
         return {
           success: false,
           error: dbResult.error,
@@ -71,7 +76,7 @@ export class MediaService {
 
       return {
         success: true,
-        storagePath: newStoragePath,
+        storagePath: storedPath,
         publicUrl: uploadResult.publicUrl,
       };
     } catch (error) {
@@ -117,18 +122,23 @@ export class MediaService {
         data.file,
         newStoragePath
       );
-      if (!uploadResult.success) {
-        return uploadResult;
+      if (!uploadResult.success || !uploadResult.storagePath) {
+        return {
+          success: false,
+          error: uploadResult.error || 'Banner upload failed',
+        };
       }
+
+      const storedPath = uploadResult.storagePath;
 
       // Update database with new banner path
       const dbResult = await MediaDatabase.updateBusinessBanner(
         data.businessId,
-        newStoragePath
+        storedPath
       );
       if (!dbResult.success) {
         // If DB update fails, clean up the newly uploaded file
-        await MediaStorage.deleteFile(newStoragePath);
+        await MediaStorage.deleteFile(storedPath);
         return {
           success: false,
           error: dbResult.error,
@@ -137,7 +147,7 @@ export class MediaService {
 
       return {
         success: true,
-        storagePath: newStoragePath,
+        storagePath: storedPath,
         publicUrl: uploadResult.publicUrl,
       };
     } catch (error) {
@@ -162,7 +172,7 @@ export class MediaService {
         position: number;
       }> = [];
 
-      // Upload each file (HEIC conversion is handled automatically by MediaStorage)
+      // Upload each file. HEIC conversion and shrinking happen in MediaStorage.
       for (let i = 0; i < data.files.length; i++) {
         const file = data.files[i];
         const storagePath = generateStoragePath(
@@ -174,9 +184,9 @@ export class MediaService {
         const uploadResult = await MediaStorage.uploadFile(file, storagePath);
         results.push(uploadResult);
 
-        if (uploadResult.success) {
+        if (uploadResult.success && uploadResult.storagePath) {
           successfulUploads.push({
-            storagePath,
+            storagePath: uploadResult.storagePath,
             position: i,
           });
         }
@@ -198,7 +208,8 @@ export class MediaService {
       for (let i = 0; i < results.length; i++) {
         if (results[i].success) {
           results[i].publicUrl = MediaStorage.getPublicUrl(
-            successfulUploads[i].storagePath
+            successfulUploads[i].storagePath,
+            false
           );
         }
       }

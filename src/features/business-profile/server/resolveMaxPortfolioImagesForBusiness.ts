@@ -6,7 +6,7 @@ import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * Max portfolio images this business may store / show (4 Free, 8 Pro).
+ * Max portfolio images this business may store / show (4 Free, 15 Pro).
  * Uses `business_profiles.profile_id` → `profiles` subscription fields.
  */
 export async function resolveMaxPortfolioImagesForBusiness(

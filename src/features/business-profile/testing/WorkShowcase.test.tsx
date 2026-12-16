@@ -81,7 +81,7 @@ describe('WorkShowcase', () => {
 
     render(
       <WorkShowcase
-        businessProfile={profileWithImages(8)}
+        businessProfile={profileWithImages(12)}
         editMode="view"
         onSave={noop}
         onCancel={() => {}}
@@ -89,8 +89,13 @@ describe('WorkShowcase', () => {
       />
     );
 
+    const firstBatch = screen.getAllByRole('button', { name: /work photo/ });
+    expect(firstBatch).toHaveLength(GALLERY_INITIAL_VISIBLE);
     expect(document.querySelectorAll('img')).toHaveLength(
       GALLERY_INITIAL_VISIBLE
+    );
+    expect(firstBatch[0]?.parentElement?.children).toHaveLength(
+      GALLERY_INITIAL_VISIBLE + 1
     );
 
     act(() => {
@@ -101,6 +106,9 @@ describe('WorkShowcase', () => {
     });
 
     expect(document.querySelectorAll('img')).toHaveLength(8);
+    expect(screen.getAllByRole('button', { name: /work photo/ })).toHaveLength(
+      8
+    );
     vi.unstubAllGlobals();
   });
 });

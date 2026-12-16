@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, GlassCard, Modal } from '@/components/shared';
+import { getProfileCoverDisplaySrc } from '@/features/business-profile/utils/workPhotoSrc';
 import { useUploadBanner } from '@/features/media/hooks';
 import { CameraIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import Image from 'next/image';
@@ -142,6 +143,10 @@ export const BannerSection: React.FC<BannerSectionProps> = ({
     setSelectedFile(null);
   };
 
+  const coverUrl =
+    (businessProfile.cover_image_url as string | undefined)?.trim() || '';
+  const coverDisplaySrc = coverUrl ? getProfileCoverDisplaySrc(coverUrl) : '';
+
   return (
     <div className="w-full max-w-full text-left">
       <p className="text-sm font-medium text-gray-200">Cover</p>
@@ -155,18 +160,15 @@ export const BannerSection: React.FC<BannerSectionProps> = ({
           onClick={openModal}
           className="relative group w-full h-44 sm:h-52 cursor-pointer bg-white/[0.02] hover:bg-white/[0.04] transition-all duration-300"
         >
-          {businessProfile.cover_image_url &&
-          (businessProfile.cover_image_url as string).trim() ? (
+          {coverDisplaySrc ? (
             <>
               <Image
-                src={businessProfile.cover_image_url as string}
+                src={coverDisplaySrc}
                 alt="Cover"
                 width={800}
                 height={320}
                 className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
-                unoptimized={(
-                  businessProfile.cover_image_url as string
-                ).startsWith('http')}
+                unoptimized={coverDisplaySrc.startsWith('http')}
                 loading="lazy"
                 decoding="async"
               />
@@ -234,12 +236,19 @@ export const BannerSection: React.FC<BannerSectionProps> = ({
               </h4>
               <div className="w-full h-32 sm:h-40 rounded-lg overflow-hidden relative border border-white/10 bg-white/[0.04]">
                 <Image
-                  src={tempCoverPhoto}
+                  src={
+                    tempCoverPhoto.startsWith('data:')
+                      ? tempCoverPhoto
+                      : getProfileCoverDisplaySrc(tempCoverPhoto)
+                  }
                   alt="Cover Photo Preview"
                   width={800}
                   height={320}
                   className="w-full h-full object-cover"
-                  unoptimized={tempCoverPhoto.startsWith('http')}
+                  unoptimized={
+                    tempCoverPhoto.startsWith('http') ||
+                    tempCoverPhoto.startsWith('data:')
+                  }
                   loading="lazy"
                   decoding="async"
                 />

@@ -45,7 +45,7 @@ export const WorkShowcase: React.FC<WorkShowcaseProps> = ({
       {photos.length > 0 ? (
         <>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
-            {photos.map((photo, index) => {
+            {photos.slice(0, visibleCount).map((photo, index) => {
               const alt = ui.profile.workPhotoAlt(
                 businessProfile.business_name,
                 index + 1,
@@ -56,7 +56,7 @@ export const WorkShowcase: React.FC<WorkShowcaseProps> = ({
                   key={photo.id}
                   photo={photo}
                   alt={alt}
-                  shouldLoad={index < visibleCount}
+                  shouldLoad
                   priority={index < GALLERY_PRIORITY_COUNT}
                   onOpen={() => setOpenIndex(index)}
                 />

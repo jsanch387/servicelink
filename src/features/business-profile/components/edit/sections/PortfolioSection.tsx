@@ -5,17 +5,25 @@ import { ROUTES } from '@/constants/routes';
 import { CompleteBusinessProfile } from '@/features/business-profile/types/businessProfile';
 import { ImageFormData } from '@/features/business-profile/utils/editing/editingHelpers';
 import {
+  getWorkPhotoSrc,
+  getWorkPhotoThumbSrc,
+} from '@/features/business-profile/utils/workPhotoSrc';
+import {
   FREE_MAX_PORTFOLIO_IMAGES,
   PRO_MAX_PORTFOLIO_IMAGES,
 } from '@/features/pricing/types';
-// Server-side HEIC conversion - no client-side imports needed
+import {
+  gallerySelectionNeedsPrepare,
+  isGalleryUploadFile,
+  prepareGallerySelection,
+} from '@/features/media/prepareGallerySelection';
 import {
   CameraIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import Image from 'next/image';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 interface PortfolioSectionProps {
   images: ImageFormData[];
@@ -25,6 +33,15 @@ interface PortfolioSectionProps {
   isLoading: boolean;
   /** When true, show upgrade CTA when at image limit (free tier). */
   isFreeTier?: boolean;
+}
+
+const GALLERY_PREVIEW_FALLBACK =
+  'https://placehold.co/400x400/374151/E5E7EB?text=No+Preview';
+
+function galleryEditorPreviewSrc(image: ImageFormData): string {
+  const src = getWorkPhotoSrc(image);
+  if (!src) return GALLERY_PREVIEW_FALLBACK;
+  return getWorkPhotoThumbSrc(src);
 }
 
 // Smart Image Preview Component with Mobile-First Design
@@ -53,11 +70,15 @@ const SmartImagePreview: React.FC<{
           alt={alt}
           width={400}
           height={400}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          unoptimized={src.startsWith('http')}
+          className="h-full w-full object-cover"
+          unoptimized={
+            src.startsWith('http') ||
+            src.startsWith('blob:') ||
+            src.startsWith('data:')
+          }
           loading="lazy"
           decoding="async"
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+          sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 20vw"
           onError={e => {
             e.currentTarget.src =
               'https://placehold.co/400x400/374151/E5E7EB?text=No+Preview';
@@ -65,41 +86,36 @@ const SmartImagePreview: React.FC<{
         />
       </div>
 
-      {/* Mobile-First Remove Button */}
-      <div className="absolute top-2 right-2">
-        <button
-          onClick={handleRemoveClick}
-          className="p-2 bg-red-600/90 text-white rounded-full hover:bg-red-500 active:bg-red-700 transition duration-200 touch-manipulation"
-          aria-label="Remove image"
-        >
-          <XMarkIcon className="h-4 w-4 sm:h-5 sm:w-5" />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleRemoveClick}
+        className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white hover:bg-black/85"
+        aria-label="Remove image"
+      >
+        <XMarkIcon className="h-4 w-4" />
+      </button>
 
-      {/* Confirmation Dialog */}
-      {showConfirmation && (
-        <div className="absolute inset-0 bg-black/60 flex items-center justify-center rounded-xl z-10">
-          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 mx-4 max-w-sm backdrop-blur-sm">
-            <p className="text-white text-center mb-4 text-sm">
-              Remove this image?
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowConfirmation(false)}
-                className="flex-1 px-4 py-2 bg-neutral-600 text-white rounded-lg text-sm font-medium hover:bg-neutral-500 transition duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmRemove}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-500 transition duration-200"
-              >
-                Remove
-              </button>
-            </div>
+      {showConfirmation ? (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-black/80 p-2">
+          <p className="text-center text-xs font-medium text-white">Remove?</p>
+          <div className="flex w-full gap-1">
+            <button
+              type="button"
+              onClick={() => setShowConfirmation(false)}
+              className="min-h-9 flex-1 cursor-pointer rounded-lg bg-white/15 text-xs font-medium text-white hover:bg-white/25"
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={confirmRemove}
+              className="min-h-9 flex-1 cursor-pointer rounded-lg bg-red-600 text-xs font-medium text-white hover:bg-red-500"
+            >
+              Remove
+            </button>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 };
@@ -109,8 +125,17 @@ const EnhancedImageUpload: React.FC<{
   onImageSelect: (_file: File) => void;
   disabled: boolean;
   maxCount: number;
-}> = ({ onImageSelect, disabled, maxCount }) => {
+  isPreparing?: boolean;
+  variant?: 'zone' | 'tile';
+}> = ({
+  onImageSelect,
+  disabled,
+  maxCount,
+  isPreparing = false,
+  variant = 'zone',
+}) => {
   const [dragActive, setDragActive] = useState(false);
+  const busy = disabled || isPreparing;
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -140,17 +165,22 @@ const EnhancedImageUpload: React.FC<{
     }
   };
 
+  const zoneClass =
+    variant === 'tile'
+      ? 'aspect-square min-h-0 p-2'
+      : 'min-h-[120px] p-5 sm:min-h-[140px] sm:p-6';
+
   return (
     <label
       className={`
-        flex flex-col items-center justify-center w-full min-h-[120px] sm:min-h-[140px] p-5 sm:p-6 transition duration-200
-        border-2 border-dashed rounded-xl cursor-pointer touch-manipulation
+        flex flex-col items-center justify-center w-full rounded-xl border-2 border-dashed touch-manipulation transition duration-200
+        ${zoneClass}
         ${
-          disabled
-            ? 'opacity-50 cursor-not-allowed border-white/10 bg-white/[0.02]'
+          busy
+            ? 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-50'
             : dragActive
-              ? 'border-white/30 bg-white/[0.04]'
-              : 'border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04] active:bg-white/[0.06]'
+              ? 'cursor-pointer border-white/30 bg-white/[0.04]'
+              : 'cursor-pointer border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04] active:bg-white/[0.06]'
         }
       `}
       htmlFor="portfolio-file-upload"
@@ -159,20 +189,38 @@ const EnhancedImageUpload: React.FC<{
       onDragOver={handleDrag}
       onDrop={handleDrop}
     >
-      <CameraIcon className="h-9 w-9 sm:h-10 sm:w-10 text-gray-400 mb-2 flex-shrink-0" />
-      <p className="text-sm font-medium text-white">
-        {dragActive ? 'Drop here' : 'Add photo'}
+      <CameraIcon
+        className={`flex-shrink-0 text-white/60 ${
+          variant === 'tile' ? 'h-6 w-6' : 'mb-2 h-9 w-9 sm:h-10 sm:w-10'
+        }`}
+      />
+      <p
+        className={`font-medium text-white ${
+          variant === 'tile' ? 'mt-1 text-xs' : 'text-sm'
+        }`}
+      >
+        {isPreparing
+          ? 'Preparing…'
+          : dragActive
+            ? 'Drop here'
+            : variant === 'tile'
+              ? 'Add'
+              : 'Add photo'}
       </p>
-      <p className="text-xs text-gray-500 mt-0.5">
-        JPG, PNG · 10MB max · {maxCount} max
-      </p>
+      {variant === 'zone' ? (
+        <p className="mt-0.5 text-xs text-white/60">
+          {isPreparing
+            ? 'Converting this iPhone photo'
+            : `JPG or PNG, up to ${maxCount}`}
+        </p>
+      ) : null}
       <input
         id="portfolio-file-upload"
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         className="hidden"
         onChange={handleFileChange}
-        disabled={disabled}
+        disabled={disabled || isPreparing}
       />
     </label>
   );
@@ -186,93 +234,78 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
   isLoading,
   isFreeTier = false,
 }) => {
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [selectError, setSelectError] = useState<string | null>(null);
+  const preparingRef = useRef(false);
+  const selectedFilesRef = useRef<File[]>([]);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+
+  const publishSelectedFiles = (next: File[]) => {
+    selectedFilesRef.current = next;
+    onFilesChange(next);
+  };
   const maxImages = isFreeTier
     ? FREE_MAX_PORTFOLIO_IMAGES
     : PRO_MAX_PORTFOLIO_IMAGES;
 
-  const handleImageSelect = (file: File) => {
-    // Validate limits and file type
-    if (images.length >= maxImages) {
-      alert(`Maximum of ${maxImages} images allowed`);
+  const handleImageSelect = async (file: File) => {
+    if (preparingRef.current) return;
+
+    if (imagesRef.current.length >= maxImages) {
+      setSelectError(`You can add up to ${maxImages} photos.`);
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('File size too large (max 10MB)');
+      setSelectError('That photo is over 10MB.');
       return;
     }
 
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file');
+    if (!isGalleryUploadFile(file)) {
+      setSelectError('Choose a photo to add.');
       return;
+    }
+
+    const heic = gallerySelectionNeedsPrepare(file);
+
+    if (heic) {
+      preparingRef.current = true;
+      setIsPreparing(true);
+      setSelectError(null);
     }
 
     try {
-      // Create appropriate preview based on file type
-      let previewUrl: string;
-
-      // Check if it's a HEIC file (iPhone photos)
-      const isHeic =
-        file.type === 'image/heic' ||
-        file.type === 'image/heif' ||
-        file.name.toLowerCase().endsWith('.heic') ||
-        file.name.toLowerCase().endsWith('.heif');
-
-      if (isHeic) {
-        // HEIC files: Show professional placeholder (browsers can't display HEIC)
-        previewUrl = createHeicPlaceholder(file.name);
-      } else {
-        // Regular images: Show actual preview
-        previewUrl = URL.createObjectURL(file);
+      const prepared = await prepareGallerySelection(file);
+      if (!prepared.success) {
+        setSelectError(prepared.error);
+        return;
       }
 
-      // Add to selected files for upload
-      const newFiles = [...selectedFiles, file];
-      setSelectedFiles(newFiles);
-      onFilesChange(newFiles);
+      setSelectError(null);
+      publishSelectedFiles([...selectedFilesRef.current, prepared.file]);
 
-      // Create preview for immediate display
+      const currentImages = imagesRef.current;
       const previewImage: ImageFormData = {
         id: `preview-${Date.now()}`,
-        storage_path: '', // Will be set after upload
-        position: images.length + 1,
-        preview_url: previewUrl,
-        file_type: file.type,
+        storage_path: '',
+        position: currentImages.length + 1,
+        preview_url: prepared.previewUrl,
+        file_type: prepared.file.type,
         original_type: file.type,
       };
 
-      onImagesChange([...images, previewImage]);
-    } catch (error) {
-      console.error('Error processing image:', error);
-      alert('Error processing image. Please try again.');
+      onImagesChange([...currentImages, previewImage]);
+    } catch {
+      setSelectError(
+        'Could not prepare this image for upload. Try a different photo.'
+      );
+    } finally {
+      if (heic) {
+        preparingRef.current = false;
+        setIsPreparing(false);
+      }
     }
-  };
-
-  const createHeicPlaceholder = (fileName: string): string => {
-    const svg = `
-      <svg width="400" height="400" xmlns="http://www.w3.org/2000/svg">
-        <!-- Background matching app's neutral-900 -->
-        <rect width="100%" height="100%" fill="#171717"/>
-
-        <!-- Main container matching app's neutral-900 with neutral-700 border -->
-        <rect x="40" y="40" width="320" height="320" fill="#171717" rx="16" stroke="#404040" stroke-width="1"/>
-
-        <!-- Image icon in neutral colors -->
-        <rect x="160" y="140" width="80" height="60" fill="#404040" rx="8"/>
-        <rect x="170" y="150" width="60" height="40" fill="#525252" rx="4"/>
-        <circle cx="200" cy="170" r="6" fill="#737373"/>
-
-        <!-- File name in app's foreground color -->
-        <text x="200" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#ededed" text-anchor="middle">${fileName}</text>
-
-        <!-- Status message using app's neutral colors -->
-        <rect x="50" y="270" width="300" height="60" fill="#262626" rx="12" stroke="#404040" stroke-width="1"/>
-        <text x="200" y="295" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="500" fill="#a3a3a3" text-anchor="middle">Preview will show after saving</text>
-        <text x="200" y="315" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3" text-anchor="middle">Image will be converted to JPEG format</text>
-      </svg>
-    `;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   };
 
   const removeImage = (index: number) => {
@@ -284,9 +317,9 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
         .filter(img => img.id?.toString().startsWith('preview-'))
         .indexOf(imageToRemove);
       if (previewIndex >= 0) {
-        const newFiles = selectedFiles.filter((_, i) => i !== previewIndex);
-        setSelectedFiles(newFiles);
-        onFilesChange(newFiles);
+        publishSelectedFiles(
+          selectedFilesRef.current.filter((_, i) => i !== previewIndex)
+        );
       }
     }
 
@@ -303,76 +336,80 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
 
   return (
     <div className="w-full max-w-full text-left">
-      <p className="text-sm font-medium text-gray-200">Gallery</p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-medium text-gray-200">Gallery</p>
+        <p className="text-sm text-white/60">
+          {images.length} of {maxImages}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-white/60">
+        Customers see these as they scroll the gallery. The first photos show up
+        first.
+      </p>
 
       <GlassCard
         padding="sm"
         rounded="rounded-xl"
-        className="mt-2 w-full space-y-4"
+        className="mt-3 w-full space-y-3"
       >
-        {!hasReachedLimit && (
+        {images.length === 0 && !hasReachedLimit ? (
           <EnhancedImageUpload
             onImageSelect={handleImageSelect}
             disabled={isLoading}
             maxCount={maxImages}
+            isPreparing={isPreparing}
           />
-        )}
+        ) : null}
 
-        {hasReachedLimit && (
+        {selectError ? (
+          <p className="text-sm text-red-400">{selectError}</p>
+        ) : null}
+
+        {hasReachedLimit ? (
           <div className="space-y-3">
-            <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
-              <div className="flex items-start gap-3">
-                <ExclamationTriangleIcon className="h-5 w-5 text-gray-400 flex-shrink-0 mt-0.5" />
-                <p className="text-gray-400 text-sm">
-                  {isFreeTier && images.length > FREE_MAX_PORTFOLIO_IMAGES
-                    ? `Customers see only your first ${FREE_MAX_PORTFOLIO_IMAGES} images on your public profile. Upgrade to show all ${images.length}.`
-                    : `You've reached the maximum of ${maxImages} images.${isFreeTier ? ' Upgrade to add more.' : ' Remove an image to add a new one.'}`}
-                </p>
-              </div>
+            <div className="flex items-start gap-3 rounded-lg bg-white/[0.04] p-3">
+              <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-white/60" />
+              <p className="text-sm text-white/60">
+                {isFreeTier && images.length > FREE_MAX_PORTFOLIO_IMAGES
+                  ? `Customers see only your first ${FREE_MAX_PORTFOLIO_IMAGES} photos. Upgrade to show all ${images.length}.`
+                  : `You've reached ${maxImages} photos.${isFreeTier ? ' Upgrade to add more.' : ' Remove one to add another.'}`}
+              </p>
             </div>
-            {isFreeTier && (
+            {isFreeTier ? (
               <Button
                 href={ROUTES.DASHBOARD.UPGRADE}
                 variant="inverse"
                 className="w-full sm:w-auto"
               >
                 {images.length > FREE_MAX_PORTFOLIO_IMAGES
-                  ? 'Upgrade to show all images'
-                  : 'Upgrade to add more images'}
+                  ? 'Upgrade to show all photos'
+                  : 'Upgrade to add more photos'}
               </Button>
-            )}
+            ) : null}
           </div>
-        )}
+        ) : null}
 
-        {images.length > 0 && (
-          <div className="space-y-3">
-            <p className="text-xs text-zinc-500">
-              {images.length}/{maxImages} images
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-              {images.map((image, index) => (
-                <SmartImagePreview
-                  key={image.id || index}
-                  src={
-                    image.preview_url ||
-                    (image.storage_path
-                      ? `https://qailotbnrtwyzhbwufvk.supabase.co/storage/v1/object/public/business_images/${image.storage_path}`
-                      : 'https://placehold.co/400x400/374151/E5E7EB?text=No+Preview')
-                  }
-                  alt={`Gallery image ${index + 1}`}
-                  onRemove={() => removeImage(index)}
-                />
-              ))}
-            </div>
+        {images.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+            {!hasReachedLimit ? (
+              <EnhancedImageUpload
+                onImageSelect={handleImageSelect}
+                disabled={isLoading}
+                maxCount={maxImages}
+                isPreparing={isPreparing}
+                variant="tile"
+              />
+            ) : null}
+            {images.map((image, index) => (
+              <SmartImagePreview
+                key={image.id || index}
+                src={galleryEditorPreviewSrc(image)}
+                alt={`Gallery image ${index + 1}`}
+                onRemove={() => removeImage(index)}
+              />
+            ))}
           </div>
-        )}
-
-        {images.length === 0 && (
-          <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
-            <CameraIcon className="h-8 w-8 text-gray-500 mx-auto mb-2 opacity-60" />
-            <p className="text-sm text-gray-400">No photos yet</p>
-          </div>
-        )}
+        ) : null}
       </GlassCard>
     </div>
   );

@@ -6,16 +6,30 @@
  */
 
 import { createClient } from '@/libs/supabase';
-import { HeicConverterService } from './heic-converter.service';
-import { generateStoragePath } from './media.paths';
+import {
+  extractMediaTypeFromPath,
+  generateStoragePath,
+  storagePathForPreparedFile,
+} from './media.paths';
 import { MEDIA_CONFIG, MediaType, UploadResult } from './media.types';
+import {
+  PREPARE_IMAGE_ERROR,
+  prepareImageForUpload,
+} from './prepareImageForUpload';
 
 export class MediaStorage {
   private static supabase = createClient();
 
   /**
-   * Uploads a file to Supabase Storage
-   * Automatically converts HEIC/HEIF files to JPEG before upload
+   * Browser cache for a stored photo. Each upload gets a new path and is never
+   * overwritten, so a later visit can reuse the file instead of downloading it.
+   * Supabase serves this as `Cache-Control: public, max-age=31536000`.
+   */
+  private static readonly cacheControl = '31536000';
+
+  /**
+   * Uploads one logo, cover, or gallery file.
+   * Converts HEIC to JPEG, shrinks the pixels, then stores that single file.
    */
   static async uploadFile(
     file: File,
@@ -23,74 +37,25 @@ export class MediaStorage {
     _onProgress?: (_progress: number) => void
   ): Promise<UploadResult> {
     try {
-      console.log('📤 Uploading file:', {
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        storagePath,
-      });
-
-      // Process file (convert HEIC to JPEG if needed)
-      const conversionResult = await HeicConverterService.processFile(file);
-      if (!conversionResult.success) {
-        console.error('❌ File processing failed:', conversionResult.error);
+      if (file.size > MEDIA_CONFIG.maxFileSize) {
         return {
           success: false,
-          error: conversionResult.error || 'File processing failed',
+          error: `File size must be less than ${MEDIA_CONFIG.maxFileSize / (1024 * 1024)}MB`,
         };
       }
 
-      const processedFile = conversionResult.jpegFile!;
-      console.log('✅ File processed successfully:', {
-        name: processedFile.name,
-        type: processedFile.type,
-        size: processedFile.size,
-      });
-
-      // Validate processed file (should be JPEG after conversion)
-      const validation = this.validateFile(processedFile);
-      if (!validation.isValid) {
-        console.error('❌ Processed file validation failed:', validation.error);
-        return {
-          success: false,
-          error: validation.error,
-        };
+      const mediaType = extractMediaTypeFromPath(storagePath);
+      if (!mediaType) {
+        return { success: false, error: PREPARE_IMAGE_ERROR };
       }
 
-      // Upload processed file
-      console.log('📤 Uploading to Supabase:', {
-        storagePath,
-        fileType: processedFile.type,
-        fileSize: processedFile.size,
-      });
-
-      const { data, error } = await this.supabase.storage
-        .from(MEDIA_CONFIG.bucketName)
-        .upload(storagePath, processedFile, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (error) {
-        console.error('❌ Supabase upload failed:', error);
-        return {
-          success: false,
-          error: error.message,
-        };
+      const prepared = await prepareImageForUpload(file, mediaType);
+      if (!prepared.success) {
+        return { success: false, error: prepared.error };
       }
 
-      // Generate public URL
-      const publicUrl = this.getPublicUrl(storagePath);
-      console.log('✅ Upload successful:', {
-        storagePath: data.path,
-        publicUrl,
-      });
-
-      return {
-        success: true,
-        storagePath: data.path,
-        publicUrl,
-      };
+      const finalPath = storagePathForPreparedFile(storagePath, prepared.file);
+      return this.uploadFileDirect(prepared.file, finalPath);
     } catch (error) {
       return {
         success: false,
@@ -198,8 +163,8 @@ export class MediaStorage {
   }
 
   /**
-   * Uploads multiple files with progress tracking
-   * Automatically converts HEIC/HEIF files to JPEG before upload
+   * Uploads multiple files with progress tracking.
+   * Each file is converted and shrunk the same way as `uploadFile`.
    */
   static async uploadMultipleFiles(
     files: File[],
@@ -209,23 +174,10 @@ export class MediaStorage {
   ): Promise<UploadResult[]> {
     const results: UploadResult[] = [];
 
-    // Process all files first (convert HEIC to JPEG if needed)
-    const processResult = await HeicConverterService.processFiles(files);
-    if (!processResult.success) {
-      // Return failed results for all files if processing fails
-      return files.map((_, index) => ({
-        success: false,
-        error: processResult.errors[index] || 'File processing failed',
-      }));
-    }
-
-    // Upload processed files directly (skip conversion since it's already done)
-    for (let i = 0; i < processResult.processedFiles.length; i++) {
-      const file = processResult.processedFiles[i];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
       const storagePath = generateStoragePath(businessId, mediaType, file);
-
-      const result = await this.uploadFileDirect(file, storagePath);
-
+      const result = await this.uploadFile(file, storagePath);
       onProgress?.(i, 100);
       results.push(result);
     }
@@ -234,8 +186,7 @@ export class MediaStorage {
   }
 
   /**
-   * Uploads a file directly to Supabase Storage without conversion
-   * Used internally for already-processed files
+   * Uploads an already prepared file. Callers must shrink before this.
    */
   private static async uploadFileDirect(
     file: File,
@@ -255,7 +206,7 @@ export class MediaStorage {
       const { data, error } = await this.supabase.storage
         .from(MEDIA_CONFIG.bucketName)
         .upload(storagePath, file, {
-          cacheControl: '3600',
+          cacheControl: this.cacheControl,
           upsert: false,
         });
 
@@ -267,7 +218,7 @@ export class MediaStorage {
       }
 
       // Generate public URL
-      const publicUrl = this.getPublicUrl(storagePath);
+      const publicUrl = this.getPublicUrl(storagePath, false);
 
       return {
         success: true,

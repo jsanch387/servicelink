@@ -435,6 +435,14 @@ export async function generateMetadata({ params }: PublicProfilePageProps) {
     const imageAlt = tradeLine
       ? `${businessName} · ${tradeLine}`
       : businessName;
+    const shareImage =
+      (businessProfile.cover_image_url
+        ? getProfileCoverDisplaySrc(businessProfile.cover_image_url)
+        : null) ||
+      (businessProfile.logo_url
+        ? getProfileLogoDisplaySrc(businessProfile.logo_url)
+        : null) ||
+      MARKETING_IMAGES.brand.logo;
 
     return {
       title: { absolute: title },
@@ -451,10 +459,7 @@ export async function generateMetadata({ params }: PublicProfilePageProps) {
         type: 'website',
         images: [
           {
-            url:
-              businessProfile.cover_image_url ||
-              businessProfile.logo_url ||
-              MARKETING_IMAGES.brand.logo,
+            url: shareImage,
             width: 1200,
             height: 630,
             alt: imageAlt,
@@ -465,11 +470,7 @@ export async function generateMetadata({ params }: PublicProfilePageProps) {
         card: 'summary_large_image',
         title,
         description,
-        images: [
-          businessProfile.cover_image_url ||
-            businessProfile.logo_url ||
-            MARKETING_IMAGES.brand.logo,
-        ],
+        images: [shareImage],
       },
       alternates: {
         canonical: canonicalUrl,

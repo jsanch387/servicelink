@@ -11,6 +11,10 @@ import {
 } from '@/constants/businessSpecialties';
 import type { PublicBookingFlowLocale } from '@/constants/routes';
 import { CompleteBusinessProfile } from '@/features/business-profile/types/businessProfile';
+import {
+  getProfileCoverDisplaySrc,
+  getProfileLogoDisplaySrc,
+} from '@/features/business-profile/utils/workPhotoSrc';
 import { generatePublicProfileShareDescription } from '@/features/business-profile/utils/publicProfileShareCopy';
 import { localizedServiceCopy } from '@/features/services/utils/localizedServiceCopy';
 import React from 'react';
@@ -40,6 +44,13 @@ export const StructuredData: React.FC<StructuredDataProps> = ({
     businessProfile.specialties
   );
 
+  const logoSrc = businessProfile.logo_url?.trim()
+    ? getProfileLogoDisplaySrc(businessProfile.logo_url)
+    : undefined;
+  const imageSrc = businessProfile.cover_image_url?.trim()
+    ? getProfileCoverDisplaySrc(businessProfile.cover_image_url)
+    : logoSrc;
+
   // Generate structured data for Local Business
   const structuredData = {
     '@context': 'https://schema.org',
@@ -52,8 +63,8 @@ export const StructuredData: React.FC<StructuredDataProps> = ({
       serviceArea: businessProfile.service_area,
     }),
     url: `${siteUrl}/${slug}`,
-    image: businessProfile.cover_image_url || businessProfile.logo_url,
-    logo: businessProfile.logo_url,
+    image: imageSrc,
+    logo: logoSrc,
     telephone: businessProfile.phone_number_call,
     email: businessProfile.email,
     address: businessProfile.service_area

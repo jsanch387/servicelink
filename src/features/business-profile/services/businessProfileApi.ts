@@ -10,6 +10,10 @@ import { sortServicesForDisplay } from '@/features/services/categories/utils/sor
 import type { ServiceCategoryRow } from '@/features/services/categories/types/serviceCategories';
 import type { ServiceRow } from '@/features/services/types/services';
 import { MediaService } from '@/features/media';
+import {
+  FREE_MAX_PORTFOLIO_IMAGES,
+  PRO_MAX_PORTFOLIO_IMAGES,
+} from '@/features/pricing/types';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createClient } from '@/libs/supabase';
 import {
@@ -86,16 +90,19 @@ export class BusinessProfileApi {
       const imagesWithUrls = (images || []).map(
         (img: Record<string, unknown>) => ({
           ...img,
-          preview_url: MediaService.getPublicUrl(img.storage_path as string),
+          preview_url: MediaService.getPublicUrl(
+            img.storage_path as string,
+            false
+          ),
         })
       );
 
       // Add logo and banner URLs if they exist
       const logoUrl = (profile as any).logo_path
-        ? MediaService.getPublicUrl((profile as any).logo_path)
+        ? MediaService.getPublicUrl((profile as any).logo_path, false)
         : null;
       const bannerUrl = (profile as any).banner_path
-        ? MediaService.getPublicUrl((profile as any).banner_path)
+        ? MediaService.getPublicUrl((profile as any).banner_path, false)
         : null;
 
       const completeProfile: CompleteBusinessProfile = {
@@ -170,8 +177,8 @@ export class BusinessProfileApi {
         return {
           success: false,
           error:
-            maxPortfolio <= 4
-              ? `Free plan includes up to ${maxPortfolio} gallery images. Remove extras or upgrade to Pro for up to 8.`
+            maxPortfolio <= FREE_MAX_PORTFOLIO_IMAGES
+              ? `Free plan includes up to ${maxPortfolio} gallery images. Remove extras or upgrade to Pro for up to ${PRO_MAX_PORTFOLIO_IMAGES}.`
               : `You can save up to ${maxPortfolio} gallery images.`,
         };
       }

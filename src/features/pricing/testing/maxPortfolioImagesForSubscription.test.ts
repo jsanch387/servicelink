@@ -3,6 +3,11 @@ import { FREE_MAX_PORTFOLIO_IMAGES, PRO_MAX_PORTFOLIO_IMAGES } from '../types';
 import { maxPortfolioImagesForSubscription } from '../utils/maxPortfolioImagesForSubscription';
 
 describe('maxPortfolioImagesForSubscription', () => {
+  it('keeps Free at 4 and Pro at 15', () => {
+    expect(FREE_MAX_PORTFOLIO_IMAGES).toBe(4);
+    expect(PRO_MAX_PORTFOLIO_IMAGES).toBe(15);
+  });
+
   it('returns Free cap when owner is missing or not Pro', () => {
     expect(maxPortfolioImagesForSubscription(null)).toBe(
       FREE_MAX_PORTFOLIO_IMAGES
