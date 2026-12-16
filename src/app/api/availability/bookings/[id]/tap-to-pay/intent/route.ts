@@ -11,7 +11,7 @@ import {
   computeTapToPayAmountDue,
   resolveTapToPayBookingContext,
 } from '@/features/availability/booking/server/resolveTapToPayBookingContext';
-import { resolveTapToPayRouteAuth } from '@/features/availability/booking/server/resolveTapToPayRouteAuth';
+import { resolveTapToPayShopAuth } from '@/features/availability/booking/server/resolveTapToPayShopAuth';
 import { ensureTerminalLocation } from '@/features/payments/server/ensureTerminalLocation';
 import {
   assertOwnerTapToPayIntentRateLimits,
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const auth = await resolveTapToPayRouteAuth(request);
+    const auth = await resolveTapToPayShopAuth(request);
     if (!auth.ok) {
       return NextResponse.json(
         { success: false, error: auth.error },
@@ -69,6 +69,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       supabase: auth.supabase,
       bookingId,
       businessId: auth.business.id,
+      access: auth.access,
     });
     if (!ctxResult.ok) {
       return NextResponse.json(

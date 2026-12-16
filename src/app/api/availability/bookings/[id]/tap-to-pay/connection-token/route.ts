@@ -10,7 +10,7 @@ import {
   resolveTapToPayStripeAccountId,
 } from '@/features/availability/booking/server/parseTapToPayConnectionTokenBody';
 import { resolveTapToPayBookingContext } from '@/features/availability/booking/server/resolveTapToPayBookingContext';
-import { resolveTapToPayRouteAuth } from '@/features/availability/booking/server/resolveTapToPayRouteAuth';
+import { resolveTapToPayShopAuth } from '@/features/availability/booking/server/resolveTapToPayShopAuth';
 import { issueTapToPayConnectionToken } from '@/features/payments/server/issueTapToPayConnectionToken';
 import {
   assertOwnerTapToPayConnectionTokenRateLimits,
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const auth = await resolveTapToPayRouteAuth(request);
+    const auth = await resolveTapToPayShopAuth(request);
     if (!auth.ok) {
       return NextResponse.json(
         { success: false, error: auth.error },
@@ -68,6 +68,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       supabase: auth.supabase,
       bookingId,
       businessId: auth.business.id,
+      access: auth.access,
     });
     if (!ctxResult.ok) {
       return NextResponse.json(

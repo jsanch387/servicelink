@@ -6,7 +6,8 @@
  */
 
 import { recordTapToPayClientEvent } from '@/features/availability/booking/server/recordTapToPayClientEvent';
-import { resolveTapToPayRouteAuth } from '@/features/availability/booking/server/resolveTapToPayRouteAuth';
+import { isTapToPayBookingHiddenFromActor } from '@/features/availability/booking/server/resolveTapToPayBookingContext';
+import { resolveTapToPayShopAuth } from '@/features/availability/booking/server/resolveTapToPayShopAuth';
 import { NextRequest, NextResponse } from 'next/server';
 
 interface RouteContext {
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const auth = await resolveTapToPayRouteAuth(request);
+    const auth = await resolveTapToPayShopAuth(request);
     if (!auth.ok) {
       return NextResponse.json(
         { success: false, error: auth.error },
@@ -32,19 +33,20 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    // Lightweight ownership only — do not use resolveTapToPayBookingContext
+    // Lightweight visibility only — do not use resolveTapToPayBookingContext
     // (lifecycle gates would block best-effort diagnostics).
     const { data: bookingData, error: bookingError } =
       await // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (auth.supabase as any)
         .from('bookings')
-        .select('id, business_id')
+        .select('id, business_id, assigned_user_id')
         .eq('id', bookingId)
         .maybeSingle();
 
     const booking = bookingData as {
       id: string;
       business_id: string;
+      assigned_user_id?: string | null;
     } | null;
 
     if (bookingError) {
@@ -58,7 +60,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    if (!booking || booking.business_id !== auth.business.id) {
+    if (
+      isTapToPayBookingHiddenFromActor({
+        booking,
+        businessId: auth.business.id,
+        access: auth.access,
+      })
+    ) {
       return NextResponse.json(
         { success: false, error: 'Booking not found' },
         { status: 404 }

@@ -1,6 +1,14 @@
 import { ensureTerminalLocation } from '@/features/payments/server/ensureTerminalLocation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { adminFrom } = vi.hoisted(() => ({
+  adminFrom: vi.fn(),
+}));
+
+vi.mock('@/libs/supabase/admin', () => ({
+  createSupabaseAdminClient: () => ({ from: adminFrom }),
+}));
+
 const mockRetrieveLocation = vi.fn();
 const mockCreateLocation = vi.fn();
 const mockRetrieveAccount = vi.fn();
@@ -50,10 +58,14 @@ function makeSupabase(opts: {
     }),
   };
 
-  const from = vi.fn((table: string) => {
+  adminFrom.mockImplementation((table: string) => {
     if (table === 'payment_accounts') {
       return paymentAccountsChain;
     }
+    throw new Error(`unexpected admin table ${table}`);
+  });
+
+  const from = vi.fn((table: string) => {
     if (table === 'business_profiles') {
       return businessProfilesChain;
     }

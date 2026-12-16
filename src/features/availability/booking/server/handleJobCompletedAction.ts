@@ -190,8 +190,11 @@ export async function handleJobCompletedAction(opts: {
         : null;
 
     if (requestedTapPi) {
+      // booking_payments is owner-only under RLS. This actor already passed
+      // bookings.run and actorCanAccessBooking above.
+      const adminForTap = createSupabaseAdminClient();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: completedPaymentsData } = await (auth.supabase as any)
+      const { data: completedPaymentsData } = await (adminForTap as any)
         .from('booking_payments')
         .select('session_payment_stripe_payment_intent_id')
         .eq('booking_id', bookingId)
@@ -318,6 +321,7 @@ export async function handleJobCompletedAction(opts: {
       supabase: auth.supabase,
       bookingId,
       businessId: business.id,
+      access,
     });
     if (!tapCtx.ok) {
       logJobCompletedStage(trace, 'rejected', {

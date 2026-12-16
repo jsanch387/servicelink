@@ -67,25 +67,43 @@ function makeAuthSupabase(config: {
   };
 }
 
+let adminPaymentsRow: Record<string, unknown> | null = null;
+
 describe('handleJobCompletedAction tap_to_pay idempotency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    adminPaymentsRow = null;
     createSupabaseAdminClientMock.mockReturnValue({
-      from: vi.fn(() => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: () =>
-              Promise.resolve({
-                data: { public_token: 'inv-token' },
-                error: null,
+      from: vi.fn((table: string) => {
+        if (table === 'booking_payments') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({ data: adminPaymentsRow, error: null }),
               }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: () =>
+                Promise.resolve({
+                  data: { public_token: 'inv-token' },
+                  error: null,
+                }),
+            }),
           }),
-        }),
-      })),
+        };
+      }),
     });
   });
 
   it('returns 409 when a completed booking receives a different tap PI', async () => {
+    adminPaymentsRow = {
+      session_payment_stripe_payment_intent_id: 'pi_original',
+    };
     const supabase = makeAuthSupabase({
       booking: {
         id: 'booking-1',
@@ -95,9 +113,6 @@ describe('handleJobCompletedAction tap_to_pay idempotency', () => {
         work_handoff_status: 'notified',
         service_price_cents: 10000,
         addon_details: [],
-      },
-      bookingPayments: {
-        session_payment_stripe_payment_intent_id: 'pi_original',
       },
     });
 
@@ -130,6 +145,9 @@ describe('handleJobCompletedAction tap_to_pay idempotency', () => {
   });
 
   it('returns 200 idempotently when the same tap PI is retried', async () => {
+    adminPaymentsRow = {
+      session_payment_stripe_payment_intent_id: 'pi_same',
+    };
     const supabase = makeAuthSupabase({
       booking: {
         id: 'booking-1',
@@ -139,9 +157,6 @@ describe('handleJobCompletedAction tap_to_pay idempotency', () => {
         work_handoff_status: 'notified',
         service_price_cents: 10000,
         addon_details: [],
-      },
-      bookingPayments: {
-        session_payment_stripe_payment_intent_id: 'pi_same',
       },
     });
 

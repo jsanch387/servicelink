@@ -2,13 +2,16 @@
  * Shared booking + Connect preconditions for Tap to Pay endpoints.
  */
 
-import { rejectJobCompletionLifecycle } from './assertJobCompletionLifecycle';
-import { computeBookingAmountDue } from './computeBookingAmountDue';
-import type { JobCompletedSessionFeeInput } from './jobCompletedTypes';
 import { paymentAccountsOf } from '@/features/payments/server/paymentAccountsQuery';
+import type { DashboardAccessContext } from '@/features/team/types/dashboardAccess';
+import { actorCanAccessBooking } from '@/features/team/utils/bookingVisibility';
+import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveWorkHandoffStatusForCompletion } from '../workHandoffStatus';
+import { rejectJobCompletionLifecycle } from './assertJobCompletionLifecycle';
+import { computeBookingAmountDue } from './computeBookingAmountDue';
+import type { JobCompletedSessionFeeInput } from './jobCompletedTypes';
 
 export interface TapToPayReject {
   httpStatus: number;
@@ -42,6 +45,7 @@ export type ResolveTapToPayBookingContextResult =
 interface BookingRow {
   id: string;
   business_id: string;
+  assigned_user_id?: string | null;
   status: string | null;
   job_status: string | null;
   work_handoff_status: string | null;
@@ -52,6 +56,23 @@ interface BookingRow {
   discount_type?: string | null;
   discount_value?: number | string | null;
   discount_cents?: number | null;
+}
+
+/**
+ * Owners collect on any shop booking. Teammates only collect when
+ * `actorCanAccessBooking` says the row is visible to them.
+ * Omit `access` only for callers that already applied that check.
+ */
+export function isTapToPayBookingHiddenFromActor(opts: {
+  booking: { business_id: string; assigned_user_id?: string | null } | null;
+  businessId: string;
+  access?: DashboardAccessContext;
+}): boolean {
+  if (!opts.booking || opts.booking.business_id !== opts.businessId) {
+    return true;
+  }
+  if (!opts.access || opts.access.isOwner) return false;
+  return !actorCanAccessBooking(opts.access, opts.booking.assigned_user_id);
 }
 
 function lifecycleReject(
@@ -76,13 +97,15 @@ export async function resolveTapToPayBookingContext(opts: {
   supabase: SupabaseClient<Database>;
   bookingId: string;
   businessId: string;
+  /** When set, non-owners must be able to see this booking. */
+  access?: DashboardAccessContext;
 }): Promise<ResolveTapToPayBookingContextResult> {
   const { data: bookingData, error: bookingError } =
     await // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (opts.supabase as any)
       .from('bookings')
       .select(
-        'id, business_id, status, job_status, work_handoff_status, service_price_cents, addon_details, job_details, discount_source, discount_type, discount_value, discount_cents'
+        'id, business_id, assigned_user_id, status, job_status, work_handoff_status, service_price_cents, addon_details, job_details, discount_source, discount_type, discount_value, discount_cents'
       )
       .eq('id', opts.bookingId)
       .maybeSingle();
@@ -92,7 +115,14 @@ export async function resolveTapToPayBookingContext(opts: {
   }
 
   const booking = bookingData as BookingRow | null;
-  if (!booking || booking.business_id !== opts.businessId) {
+  if (
+    !booking ||
+    isTapToPayBookingHiddenFromActor({
+      booking,
+      businessId: opts.businessId,
+      access: opts.access,
+    })
+  ) {
     return lifecycleReject(404, 'Booking not found');
   }
 
@@ -108,8 +138,13 @@ export async function resolveTapToPayBookingContext(opts: {
     booking.work_handoff_status
   );
 
+  // booking_payments and payment_accounts are owner-only under RLS.
+  // The caller has already authorized this business (and this booking, when
+  // `access` is set). Scope every admin read to that id.
+  const admin = createSupabaseAdminClient();
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: paymentsData } = await (opts.supabase as any)
+  const { data: paymentsData } = await (admin as any)
     .from('booking_payments')
     .select('paid_online_amount_cents, currency, tax_cents, tax_rate_bps')
     .eq('booking_id', opts.bookingId)
@@ -123,7 +158,7 @@ export async function resolveTapToPayBookingContext(opts: {
   } | null;
 
   const { data: accountRow, error: accountError } = await paymentAccountsOf(
-    opts.supabase
+    admin
   )
     .select('stripe_account_id, charges_enabled')
     .eq('business_id', opts.businessId)
