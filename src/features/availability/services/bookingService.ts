@@ -487,6 +487,7 @@ export async function createBookingForExistingCustomer(
     business_slug: payload.businessSlug || null,
     booking_source: payload.bookingSource,
     referral_source: null,
+    website_embed_mode: null,
     service_id: payload.serviceId ?? null,
     service_name: payload.serviceName.trim(),
     service_price_cents: payload.servicePriceCents ?? null,
