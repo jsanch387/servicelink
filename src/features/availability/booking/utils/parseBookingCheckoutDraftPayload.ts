@@ -205,6 +205,10 @@ export function parseBookingCheckoutDraftPayload(
     serviceLocationType,
     ...(promoCodeRaw ? { promoCode: promoCodeRaw } : {}),
     ...(jobs ? { jobs } : {}),
+    ...(typeof payload.websiteEmbedToken === 'string' &&
+    payload.websiteEmbedToken.trim()
+      ? { websiteEmbedToken: payload.websiteEmbedToken.trim() }
+      : {}),
     ...(payload.agreedToPolicy === true ? { agreedToPolicy: true } : {}),
     ...(payload.agreedToNotifications === false
       ? { agreedToNotifications: false }

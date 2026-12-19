@@ -7,7 +7,11 @@ import {
 } from '@/constants/routes';
 import type { PublicBookingFlowLocale } from '@/constants/routes';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { useEffect, useRef } from 'react';
 import { BookFlowLoadingState } from './BookFlowLoadingState';
 import {
@@ -53,6 +57,7 @@ export function CommitPublicJobAndRedirect({
   editingVisitJob = false,
 }: CommitPublicJobAndRedirectProps) {
   const router = useRouter();
+  const embedBooking = isBookingEmbedParam(useSearchParams().get('embed'));
   const started = useRef(false);
   const ui = publicBookingUi(lang ?? 'en');
 
@@ -74,10 +79,13 @@ export function CommitPublicJobAndRedirect({
     ) {
       toast.error(ui.multiJob.maxJobsReachedToast);
       router.replace(
-        getBusinessBookVisitUrl(businessSlug, {
-          serviceLocationType,
-          lang,
-        })
+        withBookingEmbedPath(
+          getBusinessBookVisitUrl(businessSlug, {
+            serviceLocationType,
+            lang,
+          }),
+          embedBooking
+        )
       );
       return;
     }
@@ -114,21 +122,27 @@ export function CommitPublicJobAndRedirect({
           : ui.multiJob.couldNotAddServiceToast
       );
       router.replace(
-        addingAnotherJob
-          ? getBusinessBookVisitUrl(businessSlug, {
-              serviceLocationType,
-              lang,
-            })
-          : getBusinessBookPath(businessSlug, { lang })
+        withBookingEmbedPath(
+          addingAnotherJob
+            ? getBusinessBookVisitUrl(businessSlug, {
+                serviceLocationType,
+                lang,
+              })
+            : getBusinessBookPath(businessSlug, { lang }),
+          embedBooking
+        )
       );
       return;
     }
 
     router.replace(
-      getBusinessBookVisitUrl(businessSlug, {
-        serviceLocationType,
-        lang,
-      })
+      withBookingEmbedPath(
+        getBusinessBookVisitUrl(businessSlug, {
+          serviceLocationType,
+          lang,
+        }),
+        embedBooking
+      )
     );
   }, [
     addingAnotherJob,
@@ -142,6 +156,7 @@ export function CommitPublicJobAndRedirect({
     selectedAddOns,
     serviceLocationType,
     lang,
+    embedBooking,
     router,
     ui.multiJob.maxJobsReachedToast,
     ui.multiJob.couldNotAddServiceToast,

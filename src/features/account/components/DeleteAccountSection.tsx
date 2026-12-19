@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, GlassCard } from '@/components/shared';
+import { Button } from '@/components/shared';
 import { useAuth } from '@/features/auth';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useState } from 'react';
@@ -48,31 +48,31 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
         onDeleted={handleDeleted}
       />
 
-      <section className="w-full min-w-0 space-y-3">
-        {!embedded ? (
-          <h2 className="text-base font-semibold text-white">Delete account</h2>
-        ) : null}
-        <GlassCard
-          padding="none"
-          rounded="rounded-2xl"
-          blurColor="bg-zinc-500"
-          showBlur
-          className="w-full min-w-0 p-4 text-left"
-        >
-          <p className="text-sm leading-relaxed text-gray-400">
+      <section className="flex w-full min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          {embedded ? null : (
+            <h2 className="text-base font-semibold text-white">
+              Delete account
+            </h2>
+          )}
+          <p
+            className={`text-sm leading-relaxed text-white/60 ${
+              embedded ? '' : 'mt-1'
+            }`}
+          >
             This closes your account for good. Your profile and data will be
             deleted.
           </p>
-          <Button
-            type="button"
-            variant="danger"
-            size="sm"
-            onClick={() => setOpen(true)}
-            className="mt-4 w-full sm:w-auto"
-          >
-            Delete account
-          </Button>
-        </GlassCard>
+        </div>
+        <Button
+          type="button"
+          variant="danger"
+          size="sm"
+          onClick={() => setOpen(true)}
+          className="shrink-0 self-start sm:self-center"
+        >
+          Delete account
+        </Button>
       </section>
     </>
   );

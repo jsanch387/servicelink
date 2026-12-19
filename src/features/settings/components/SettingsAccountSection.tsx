@@ -1,6 +1,6 @@
 'use client';
 
-import { GlassCard } from '@/components/shared';
+import { Button, GlassCard } from '@/components/shared';
 import { ROUTES } from '@/constants/routes';
 import { ChangeAccountEmailModal } from '@/features/account';
 import { useAuth } from '@/features/auth';
@@ -45,7 +45,7 @@ export const SettingsAccountSection: React.FC<SettingsAccountSectionProps> = ({
       if (accountEmail) void updateUser({ email: accountEmail });
     }
     // Clear the query param so refresh doesn't re-show the banner.
-    router.replace(ROUTES.DASHBOARD.SETTINGS, { scroll: false });
+    router.replace(ROUTES.DASHBOARD.SETTINGS_ACCOUNT, { scroll: false });
 
     const el = document.getElementById('settings-account');
     if (el) {
@@ -70,13 +70,11 @@ export const SettingsAccountSection: React.FC<SettingsAccountSectionProps> = ({
         onRequested={handleEmailRequested}
       />
 
-      <h2 className="text-base font-semibold text-white">Account</h2>
+      <h2 className="text-base font-semibold text-white">Email</h2>
 
       <GlassCard
         padding="none"
         rounded="rounded-2xl"
-        blurColor="bg-zinc-500"
-        showBlur
         className="!h-auto w-full min-w-0 p-4 text-left"
       >
         {notice === 'updated' ? (
@@ -98,22 +96,31 @@ export const SettingsAccountSection: React.FC<SettingsAccountSectionProps> = ({
           </div>
         ) : null}
 
-        <div
-          className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 min-w-0"
-          title={accountEmail}
-        >
-          <p className="font-mono text-[13px] leading-snug text-gray-200 break-all sm:text-sm">
-            {accountEmail}
-          </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0" title={accountEmail}>
+            <p className="text-sm text-white/60">Sign-in email</p>
+            <p className="mt-1 break-all text-[15px] font-medium text-white">
+              {accountEmail}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="shrink-0 self-start sm:self-center"
+            onClick={() => setChangeOpen(true)}
+          >
+            Update email
+          </Button>
         </div>
 
         {pendingEmail && notice !== 'updated' ? (
-          <div className="mt-2.5 flex gap-2" role="status">
+          <div className="mt-3 flex gap-2" role="status">
             <InformationCircleIcon
               className="mt-0.5 h-4 w-4 shrink-0 text-sky-400"
               aria-hidden
             />
-            <p className="min-w-0 text-sm leading-snug text-gray-400">
+            <p className="min-w-0 text-sm leading-snug text-white/60">
               We&apos;ve sent a confirmation email to{' '}
               <span className="font-medium text-white break-all">
                 {pendingEmail}
@@ -122,14 +129,6 @@ export const SettingsAccountSection: React.FC<SettingsAccountSectionProps> = ({
             </p>
           </div>
         ) : null}
-
-        <button
-          type="button"
-          onClick={() => setChangeOpen(true)}
-          className="mt-3 ml-auto block text-right cursor-pointer text-xs text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
-        >
-          Update email
-        </button>
       </GlassCard>
     </section>
   );

@@ -24,6 +24,7 @@ import {
   getBusinessBookPath,
   getPublicBusinessProfilePath,
 } from '@/constants/routes';
+import { isBookingEmbedParam } from '@/features/website-embed/bookingEmbedQuery';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -39,6 +40,8 @@ interface BookingV2PageProps {
     lang?: string;
     add?: string;
     edit?: string;
+    /** `1` when this booking flow is inside the website modal. */
+    embed?: string;
   }>;
 }
 
@@ -70,8 +73,10 @@ export default async function BookingV2Page({
     lang: langParam,
     add: addParam,
     edit: editParam,
+    embed: embedParam,
   } = await searchParams;
   const addingService = addParam === '1' || addParam === 'true';
+  const embedBooking = isBookingEmbedParam(embedParam);
   const editIndex = parseEditIndex(editParam);
   const langFromQuery =
     typeof langParam === 'string'
@@ -113,7 +118,7 @@ export default async function BookingV2Page({
     lang: bookingFlowLocale,
   });
 
-  if (!serviceId?.trim() && !addingService) {
+  if (!serviceId?.trim() && !addingService && !embedBooking) {
     return <BookFlowClientRedirect href={profileHref} />;
   }
 
@@ -172,6 +177,7 @@ export default async function BookingV2Page({
         services={choices.services}
         categories={choices.categories}
         sale={sale}
+        entry={addingService ? 'add' : 'start'}
       />
     );
   }

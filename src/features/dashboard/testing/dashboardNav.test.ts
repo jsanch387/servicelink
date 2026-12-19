@@ -304,6 +304,18 @@ describe('getDashboardPageTitle', () => {
 
   it('returns Settings for the settings route', () => {
     expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS)).toBe('Settings');
+    expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS_WEBSITE)).toBe(
+      'On your website'
+    );
+    expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS_ACCOUNT)).toBe(
+      'Account'
+    );
+    expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS_BOOKING)).toBe(
+      'Booking page'
+    );
+    expect(getDashboardPageTitle(ROUTES.DASHBOARD.SETTINGS_BILLING)).toBe(
+      'Plan and billing'
+    );
   });
 
   it('returns Help for the contact route', () => {

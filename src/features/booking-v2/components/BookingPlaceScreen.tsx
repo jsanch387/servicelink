@@ -11,6 +11,7 @@ import type { ServiceLocationMode } from '@/features/business-profile/utils/serv
 import type { PublicActiveSale } from '@/features/marketing/types/publicActiveSale';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import { useRouter } from 'next/navigation';
+import { useBookingEmbedPath } from '@/features/website-embed/useBookingEmbedPath';
 import React, { useEffect, useState } from 'react';
 import type { BookingV2Cart, BookingV2ServiceLocation } from '../types';
 import { cartVisitTotals } from '../utils/cartVisitTotals';
@@ -38,24 +39,29 @@ export function BookingPlaceScreen({
 }) {
   const ui = publicBookingUi(bookingFlowLocale).bookingV2;
   const router = useRouter();
+  const keepEmbed = useBookingEmbedPath();
   const [cart, setCart] = useState<BookingV2Cart | null>(null);
 
   useEffect(() => {
     if (locationMode !== 'both') {
       router.replace(
-        getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     const next = readBookingV2Cart(businessSlug);
     if (next.items.length === 0) {
       router.replace(
-        getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     setCart(next);
-  }, [businessSlug, bookingFlowLocale, locationMode, router]);
+  }, [businessSlug, bookingFlowLocale, locationMode, router, keepEmbed]);
 
   if (!cart) return <BookFlowLoadingState />;
 
@@ -78,9 +84,11 @@ export function BookingPlaceScreen({
       <ServiceSetupHeader
         businessSlug={businessSlug}
         bookingFlowLocale={bookingFlowLocale}
-        backHref={getBusinessBookV2CartUrl(businessSlug, {
-          lang: bookingFlowLocale,
-        })}
+        backHref={keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, {
+            lang: bookingFlowLocale,
+          })
+        )}
         backLabel={ui.back}
         step={1}
         stepTitle={ui.servicesStep}
@@ -106,7 +114,11 @@ export function BookingPlaceScreen({
         actionLabel={ui.continue}
         onPickTime={() =>
           router.push(
-            getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+            keepEmbed(
+              getBusinessBookV2TimeUrl(businessSlug, {
+                lang: bookingFlowLocale,
+              })
+            )
           )
         }
         bookingFlowLocale={bookingFlowLocale}

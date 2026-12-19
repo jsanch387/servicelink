@@ -10,8 +10,29 @@ import type {
   BookingV2Vehicle,
 } from '../types';
 
+/**
+ * Same-origin booking windows on one page share sessionStorage. Each website
+ * embed document keeps its own id so Inline, Pop-up, and Floating do not
+ * overwrite one visit.
+ */
+let websiteEmbedFrameId = '';
+
+function storageScope(): string {
+  if (typeof window === 'undefined') return '';
+  const embed = new URLSearchParams(window.location.search).get('embed');
+  if (embed !== '1') return '';
+  if (!websiteEmbedFrameId) {
+    websiteEmbedFrameId = crypto.randomUUID();
+  }
+  return websiteEmbedFrameId;
+}
+
 function cartKey(businessSlug: string): string {
-  return `servicelink.bookingV2Cart.v1:${businessSlug.trim()}`;
+  const slug = businessSlug.trim();
+  const scope = storageScope();
+  return scope
+    ? `servicelink.bookingV2Cart.v1:${slug}:${scope}`
+    : `servicelink.bookingV2Cart.v1:${slug}`;
 }
 
 export function emptyBookingV2Customer(): BookingV2Customer {
@@ -270,7 +291,11 @@ export type BookingV2CheckoutSnapshot = {
 };
 
 function checkoutKey(businessSlug: string): string {
-  return `servicelink.bookingV2Checkout.v1:${businessSlug}`;
+  const slug = businessSlug.trim();
+  const scope = storageScope();
+  return scope
+    ? `servicelink.bookingV2Checkout.v1:${slug}:${scope}`
+    : `servicelink.bookingV2Checkout.v1:${slug}`;
 }
 
 export function saveBookingV2CheckoutSnapshot(

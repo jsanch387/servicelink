@@ -41,6 +41,7 @@ import {
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useBookingEmbedPath } from '@/features/website-embed/useBookingEmbedPath';
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
   BookingV2Cart,
@@ -76,6 +77,7 @@ export function BookingReviewScreen({
   policyText = '',
   checkoutCanceled = false,
   approvalRequired = false,
+  websiteEmbedToken = null,
 }: {
   businessId: string;
   businessSlug: string;
@@ -88,10 +90,13 @@ export function BookingReviewScreen({
   checkoutCanceled?: boolean;
   /** Business confirms the visit before it is booked. No card charge. */
   approvalRequired?: boolean;
+  /** Present when this review was opened from the shop website. */
+  websiteEmbedToken?: string | null;
 }) {
   const flowUi = publicBookingUi(bookingFlowLocale);
   const ui = flowUi.bookingV2;
   const router = useRouter();
+  const keepEmbed = useBookingEmbedPath();
   const [cart, setCart] = useState<BookingV2Cart | null>(null);
   const [choice, setChoice] = useState<'pay_now' | 'pay_in_person'>('pay_now');
   const [promoOpen, setPromoOpen] = useState(false);
@@ -114,24 +119,30 @@ export function BookingReviewScreen({
     const next = readBookingV2Cart(businessSlug);
     if (next.items.length === 0) {
       router.replace(
-        getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     if (!next.schedule) {
       router.replace(
-        getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     if (!isCustomerReady(next.customer, next.serviceLocation !== 'shop')) {
       router.replace(
-        getBusinessBookV2DetailsUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2DetailsUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     setCart(next);
-  }, [businessSlug, bookingFlowLocale, router]);
+  }, [businessSlug, bookingFlowLocale, router, keepEmbed]);
 
   const canChoosePay =
     paymentSettings?.paymentsEnabled === true &&
@@ -280,6 +291,7 @@ export function BookingReviewScreen({
       paymentChoice: showCardPay ? 'pay_now' : 'pay_in_person',
       promoCode: approvalRequired ? null : appliedPromo?.code,
       appointmentRequest: approvalRequired,
+      websiteEmbedToken,
       deposit:
         requiresDepositNow && paymentSettings
           ? {
@@ -295,7 +307,9 @@ export function BookingReviewScreen({
     }
     if (!result.redirected) {
       router.push(
-        getBusinessBookV2BookedUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2BookedUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
     }
   };
@@ -366,9 +380,11 @@ export function BookingReviewScreen({
       <ServiceSetupHeader
         businessSlug={businessSlug}
         bookingFlowLocale={bookingFlowLocale}
-        backHref={getBusinessBookV2DetailsUrl(businessSlug, {
-          lang: bookingFlowLocale,
-        })}
+        backHref={keepEmbed(
+          getBusinessBookV2DetailsUrl(businessSlug, {
+            lang: bookingFlowLocale,
+          })
+        )}
         backLabel={ui.back}
         step={4}
         stepTitle={ui.reviewAndPay}
@@ -381,9 +397,11 @@ export function BookingReviewScreen({
         <div className="mt-6 flex items-center justify-between">
           <h2 className="text-[17px] font-bold">{ui.yourBooking}</h2>
           <Link
-            href={getBusinessBookV2CartUrl(businessSlug, {
-              lang: bookingFlowLocale,
-            })}
+            href={keepEmbed(
+              getBusinessBookV2CartUrl(businessSlug, {
+                lang: bookingFlowLocale,
+              })
+            )}
             className="cursor-pointer text-[15px] font-medium text-white"
           >
             {ui.edit}

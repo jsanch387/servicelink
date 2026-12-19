@@ -145,6 +145,11 @@ export const ROUTES = {
     MARKETING_SALE_EDIT: (saleId: string) =>
       `/dashboard/marketing/sales/${encodeURIComponent(saleId.trim())}/edit`,
     SETTINGS: '/dashboard/settings',
+    SETTINGS_ACCOUNT: '/dashboard/settings/account',
+    SETTINGS_BOOKING: '/dashboard/settings/booking',
+    SETTINGS_BILLING: '/dashboard/settings/billing',
+    /** Install the booking page on the shop’s own website. */
+    SETTINGS_WEBSITE: '/dashboard/settings/website',
     CONTACT: '/dashboard/contact',
     UPGRADE: '/dashboard/upgrade',
     /** Founder-only ad → paid conversion report. Not in dashboard nav. */

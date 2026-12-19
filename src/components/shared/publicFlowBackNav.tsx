@@ -37,6 +37,29 @@ export function PublicFlowStickyBackHeader({
   );
 }
 
+/** Website embed: back control sits in the page, above the step tracker. */
+export function PublicFlowFloatingBackHeader({
+  children,
+}: PublicFlowStickyBackHeaderProps) {
+  return (
+    <div className="mx-auto flex w-full max-w-2xl items-center px-4 pt-6 sm:px-6">
+      {children}
+    </div>
+  );
+}
+
+export function PublicFlowBackHeader({
+  children,
+  embed = false,
+}: PublicFlowStickyBackHeaderProps & { embed?: boolean }) {
+  if (embed) {
+    return (
+      <PublicFlowFloatingBackHeader>{children}</PublicFlowFloatingBackHeader>
+    );
+  }
+  return <PublicFlowStickyBackHeader>{children}</PublicFlowStickyBackHeader>;
+}
+
 interface PublicFlowBackNavLabelProps {
   label: string;
 }

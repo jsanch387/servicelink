@@ -81,7 +81,11 @@ export const IconButton: React.FC<IconButtonProps> = ({
           className={`animate-spin rounded-full border-b-2 border-current ${iconSizeClasses[size]}`}
         />
       ) : (
-        <span className={iconSizeClasses[size]}>{icon}</span>
+        <span
+          className={`inline-flex items-center justify-center ${iconSizeClasses[size]} [&>svg]:block`}
+        >
+          {icon}
+        </span>
       )}
     </button>
   );

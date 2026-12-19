@@ -20,6 +20,7 @@ import {
   resolvePublicBookingFlowLocale,
 } from '@/libs/bookingFlowLocale';
 import { getBusinessBookPath } from '@/constants/routes';
+import { isBookingEmbedParam } from '@/features/website-embed/bookingEmbedQuery';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -30,7 +31,7 @@ export const dynamic = 'force-dynamic';
 
 interface BookingV2BookedPageProps {
   params: Promise<{ 'business-slug': string }>;
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{ lang?: string; embed?: string }>;
 }
 
 type PaymentSettingsRowForBooking = {
@@ -57,7 +58,8 @@ export default async function BookingV2BookedPage({
 }: BookingV2BookedPageProps) {
   noStore();
   const { 'business-slug': slug } = await params;
-  const { lang: langParam } = await searchParams;
+  const { lang: langParam, embed: embedParam } = await searchParams;
+  const websiteEmbed = isBookingEmbedParam(embedParam);
   const langFromQuery =
     typeof langParam === 'string'
       ? langParam
@@ -172,6 +174,7 @@ export default async function BookingV2BookedPage({
       shopAddress={shopAddressLines(location)}
       businessPhone={profile.phone_number_call?.trim() || null}
       approvalRequired={
+        websiteEmbed ||
         availabilityRow?.public_booking_approval_required === true
       }
     />

@@ -22,6 +22,11 @@ import {
   getBusinessBookPath,
   getBusinessBookV2TimeUrl,
 } from '@/constants/routes';
+import {
+  isBookingEmbedParam,
+  parseWebsiteEmbedInstallMode,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -32,7 +37,7 @@ export const dynamic = 'force-dynamic';
 
 interface BookingV2PlacePageProps {
   params: Promise<{ 'business-slug': string }>;
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{ lang?: string; embed?: string; mode?: string }>;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,7 +53,13 @@ export default async function BookingV2PlacePage({
 }: BookingV2PlacePageProps) {
   noStore();
   const { 'business-slug': slug } = await params;
-  const { lang: langParam } = await searchParams;
+  const {
+    lang: langParam,
+    embed: embedParam,
+    mode: modeParam,
+  } = await searchParams;
+  const embedBooking = isBookingEmbedParam(embedParam);
+  const embedMode = parseWebsiteEmbedInstallMode(modeParam);
   const langFromQuery =
     typeof langParam === 'string'
       ? langParam
@@ -122,7 +133,11 @@ export default async function BookingV2PlacePage({
   if (location.mode !== 'both') {
     return (
       <BookFlowClientRedirect
-        href={getBusinessBookV2TimeUrl(slug, { lang: bookingFlowLocale })}
+        href={withBookingEmbedPath(
+          getBusinessBookV2TimeUrl(slug, { lang: bookingFlowLocale }),
+          embedBooking,
+          embedMode
+        )}
       />
     );
   }

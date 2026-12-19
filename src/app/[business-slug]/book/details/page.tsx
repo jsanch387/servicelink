@@ -18,6 +18,10 @@ import {
   resolvePublicBookingFlowLocale,
 } from '@/libs/bookingFlowLocale';
 import { resolvePublicBookingFreeTierGate } from '@/features/availability/booking/server/publicBookingFreeTierCap';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { getAvailabilityForBusiness } from '@/features/availability/services/availabilityService';
 import { hasAvailabilityConfigured } from '@/features/availability/utils/hasAvailabilityConfigured';
 import { isPublicBusinessSlugVisible } from '@/features/business-profile/server/publicBusinessSlugVisibility';
@@ -55,6 +59,8 @@ interface ServiceDetailsPageProps {
     addJob?: string;
     /** Edit the sole visit job and keep contact/schedule draft. */
     editVisit?: string;
+    /** `1` when this booking flow is inside the website modal. */
+    embed?: string;
   }>;
 }
 
@@ -95,8 +101,11 @@ export default async function ServiceDetailsPage({
     lang: langParam,
     addJob: addJobParam,
     editVisit: editVisitParam,
+    embed: embedParam,
   } = await searchParams;
   const isOwnerManualBooking = bookingForParam === OWNER_MANUAL_BOOKING_FOR;
+  const embedBooking = isBookingEmbedParam(embedParam) && !isOwnerManualBooking;
+  const keepEmbed = (path: string) => withBookingEmbedPath(path, embedBooking);
   const addingAnotherJob = isPublicBookingAddJobQuery(addJobParam);
   const editingVisitJob = isPublicBookingEditVisitQuery(editVisitParam);
 
@@ -140,12 +149,14 @@ export default async function ServiceDetailsPage({
   // Missing serviceId: redirect to book page so user can pick a service (avoids 404 from shared links/bookmarks that dropped query params)
   if (!serviceId?.trim()) {
     redirect(
-      isOwnerManualBooking
-        ? getBusinessBookPath(slug, {
-            forOwner: true,
-            lang: bookingFlowLocale,
-          })
-        : getBusinessBookPath(slug, { lang: bookingFlowLocale })
+      keepEmbed(
+        isOwnerManualBooking
+          ? getBusinessBookPath(slug, {
+              forOwner: true,
+              lang: bookingFlowLocale,
+            })
+          : getBusinessBookPath(slug, { lang: bookingFlowLocale })
+      )
     );
   }
 
@@ -179,10 +190,12 @@ export default async function ServiceDetailsPage({
 
   if (showNotAcceptingBookings) {
     redirect(
-      getBusinessBookPath(slug, {
-        forOwner: isOwnerManualBooking,
-        lang: bookingFlowLocale,
-      })
+      keepEmbed(
+        getBusinessBookPath(slug, {
+          forOwner: isOwnerManualBooking,
+          lang: bookingFlowLocale,
+        })
+      )
     );
   }
 
@@ -209,19 +222,25 @@ export default async function ServiceDetailsPage({
     if (isOwnerManualBooking) {
       return (
         <BookFlowClientRedirect
-          href={getBusinessBookScheduleUrl(slug, {
-            serviceId: serviceId.trim(),
-            skipDetails: true,
-            forOwner: true,
-            lang: bookingFlowLocale,
-          })}
+          href={keepEmbed(
+            getBusinessBookScheduleUrl(slug, {
+              serviceId: serviceId.trim(),
+              skipDetails: true,
+              forOwner: true,
+              lang: bookingFlowLocale,
+            })
+          )}
         />
       );
     }
     // Back from the date step has nowhere to land on this page.
     // Sending them through here used to bounce into the contact form.
     if (editingVisitJob && !addingAnotherJob) {
-      redirect(getPublicBusinessProfilePath(slug, { lang: bookingFlowLocale }));
+      redirect(
+        embedBooking
+          ? keepEmbed(getBusinessBookPath(slug, { lang: bookingFlowLocale }))
+          : getPublicBusinessProfilePath(slug, { lang: bookingFlowLocale })
+      );
     }
     return (
       <CommitPublicJobAndRedirect

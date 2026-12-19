@@ -23,6 +23,8 @@ import {
   resolvePublicBookingFlowLocale,
 } from '@/libs/bookingFlowLocale';
 import { getBusinessBookPath } from '@/constants/routes';
+import { isBookingEmbedParam } from '@/features/website-embed/bookingEmbedQuery';
+import { issueWebsiteEmbedBookingToken } from '@/features/website-embed/server/websiteEmbedBookingToken';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -33,7 +35,12 @@ export const dynamic = 'force-dynamic';
 
 interface BookingV2ReviewPageProps {
   params: Promise<{ 'business-slug': string }>;
-  searchParams: Promise<{ lang?: string; checkout?: string }>;
+  searchParams: Promise<{
+    lang?: string;
+    checkout?: string;
+    embed?: string;
+    mode?: string;
+  }>;
 }
 
 type PaymentSettingsRowForBooking = {
@@ -60,7 +67,18 @@ export default async function BookingV2ReviewPage({
 }: BookingV2ReviewPageProps) {
   noStore();
   const { 'business-slug': slug } = await params;
-  const { lang: langParam, checkout } = await searchParams;
+  const {
+    lang: langParam,
+    checkout,
+    embed: embedParam,
+    mode: modeParam,
+  } = await searchParams;
+  const websiteEmbed = isBookingEmbedParam(embedParam);
+  const websiteEmbedToken = issueWebsiteEmbedBookingToken({
+    businessSlug: slug,
+    embed: embedParam,
+    mode: modeParam,
+  });
   const langFromQuery =
     typeof langParam === 'string'
       ? langParam
@@ -168,8 +186,10 @@ export default async function BookingV2ReviewPage({
       policyText={resolvePublicBookingPolicy(profileMeta)?.text ?? ''}
       checkoutCanceled={checkout === 'cancel'}
       approvalRequired={
+        websiteEmbed ||
         availabilityRow?.public_booking_approval_required === true
       }
+      websiteEmbedToken={websiteEmbedToken}
       businessName={
         (
           profileMeta as { business_name?: string | null }

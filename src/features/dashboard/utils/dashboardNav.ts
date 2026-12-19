@@ -312,6 +312,10 @@ export function getVisibleDashboardNavEntries(args: {
 }
 
 export function getDashboardPageTitle(pathname: string): string | null {
+  if (pathname === ROUTES.DASHBOARD.SETTINGS_WEBSITE) return 'On your website';
+  if (pathname === ROUTES.DASHBOARD.SETTINGS_ACCOUNT) return 'Account';
+  if (pathname === ROUTES.DASHBOARD.SETTINGS_BOOKING) return 'Booking page';
+  if (pathname === ROUTES.DASHBOARD.SETTINGS_BILLING) return 'Plan and billing';
   if (pathname === ROUTES.DASHBOARD.SETTINGS) return 'Settings';
   if (pathname === ROUTES.DASHBOARD.CONTACT) return 'Help';
   if (pathname.startsWith(`${ROUTES.DASHBOARD.UPGRADE}`)) return 'Upgrade';

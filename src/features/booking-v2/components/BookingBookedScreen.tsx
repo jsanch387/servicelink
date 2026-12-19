@@ -25,6 +25,7 @@ import { isValidEmail } from '@/features/auth/utils/validation';
 import { bookingV2ColumnClass } from '@/features/booking-v2/bookingV2Column';
 import type { PublicActiveSale } from '@/features/marketing/types/publicActiveSale';
 import { computeBookingSalePricing } from '@/features/marketing/utils/computeBookingSalePricing';
+import { Button } from '@/components/shared';
 import { usPhoneTelHref } from '@/lib/formatUsPhone';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import {
@@ -32,11 +33,16 @@ import {
   CalendarDaysIcon,
   ChatBubbleLeftIcon,
   CheckIcon,
+  ClockIcon,
   MapPinIcon,
   PhoneIcon,
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  useBookingEmbed,
+  useBookingEmbedPath,
+} from '@/features/website-embed/useBookingEmbedPath';
 import React, { useEffect, useState } from 'react';
 import type { BookingV2Cart, BookingV2Customer } from '../types';
 import { cartVisitTotals } from '../utils/cartVisitTotals';
@@ -79,6 +85,8 @@ export function BookingBookedScreen({
   const ui = flowUi.bookingV2;
   const router = useRouter();
   const searchParams = useSearchParams();
+  const embedBooking = useBookingEmbed();
+  const keepEmbed = useBookingEmbedPath();
   const stripeSessionId =
     searchParams.get('checkout') === 'success'
       ? (searchParams.get('session_id')?.trim() ?? '')
@@ -94,19 +102,25 @@ export function BookingBookedScreen({
     const next = readBookingV2Cart(businessSlug);
     if (next.items.length === 0) {
       router.replace(
-        getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     if (!next.schedule) {
       router.replace(
-        getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2TimeUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     if (!isCustomerReady(next.customer, next.serviceLocation !== 'shop')) {
       router.replace(
-        getBusinessBookV2DetailsUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2DetailsUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
@@ -123,7 +137,14 @@ export function BookingBookedScreen({
         })
     );
     setCart(next);
-  }, [businessSlug, bookingFlowLocale, paymentSettings, router, sale]);
+  }, [
+    businessSlug,
+    bookingFlowLocale,
+    paymentSettings,
+    router,
+    sale,
+    keepEmbed,
+  ]);
 
   useEffect(() => {
     if (!stripeSessionId) {
@@ -239,11 +260,19 @@ export function BookingBookedScreen({
       className={`${bookingV2ColumnClass} min-h-screen bg-[#0F0F0F] px-5 pb-16 pt-14 text-white`}
     >
       <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#14301C]">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#3DDC6A]">
-            <CheckIcon className="h-6 w-6 text-white" strokeWidth={2.5} />
+        {approvalRequired && embedBooking ? (
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#2A2416]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E8B84A]">
+              <ClockIcon className="h-6 w-6 text-black" strokeWidth={2.5} />
+            </span>
           </span>
-        </span>
+        ) : (
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#14301C]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#3DDC6A]">
+              <CheckIcon className="h-6 w-6 text-white" strokeWidth={2.5} />
+            </span>
+          </span>
+        )}
         <h1 className="mt-5 text-[28px] font-bold leading-[1.15] tracking-[-0.6px]">
           {approvalRequired
             ? flowUi.bookingSuccess.requestTitle
@@ -285,10 +314,17 @@ export function BookingBookedScreen({
           edge
         />
         <div className="flex items-center gap-3 border-t border-[#262626] px-4 py-3.5">
-          <CheckIcon
-            className="h-5 w-5 shrink-0 text-[#3DDC6A]"
-            strokeWidth={2.5}
-          />
+          {approvalRequired && embedBooking ? (
+            <ClockIcon
+              className="h-5 w-5 shrink-0 text-[#E8B84A]"
+              strokeWidth={2.5}
+            />
+          ) : (
+            <CheckIcon
+              className="h-5 w-5 shrink-0 text-[#3DDC6A]"
+              strokeWidth={2.5}
+            />
+          )}
           <p
             className={`min-w-0 flex-1 text-[16px] font-semibold leading-5 ${
               approvalRequired ? 'text-white' : 'text-[#3DDC6A]'
@@ -303,40 +339,50 @@ export function BookingBookedScreen({
       </section>
 
       <div className="mt-5 flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={addToCalendar}
-          className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[16px] font-semibold text-black"
-        >
-          <CalendarDaysIcon className="h-5 w-5" aria-hidden />
-          {ui.addToCalendar}
-        </button>
+        {approvalRequired ? null : (
+          <Button
+            type="button"
+            variant="solid"
+            size="lg"
+            fullWidth
+            onClick={addToCalendar}
+            icon={<CalendarDaysIcon className="h-5 w-5" aria-hidden />}
+          >
+            {ui.addToCalendar}
+          </Button>
+        )}
         {businessTel && businessSms ? (
           <div className="grid grid-cols-2 gap-3">
-            <a
+            <Button
               href={businessSms}
-              className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#2A2A2A] px-4 text-[15px] font-semibold text-white"
+              variant="muted"
+              size="lg"
+              fullWidth
+              icon={<ChatBubbleLeftIcon className="h-5 w-5" aria-hidden />}
             >
-              <ChatBubbleLeftIcon className="h-5 w-5" aria-hidden />
               {ui.text}
-            </a>
-            <a
+            </Button>
+            <Button
               href={businessTel}
-              className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#2A2A2A] px-4 text-[15px] font-semibold text-white"
+              variant="muted"
+              size="lg"
+              fullWidth
+              icon={<PhoneIcon className="h-5 w-5" aria-hidden />}
             >
-              <PhoneIcon className="h-5 w-5" aria-hidden />
               {ui.call}
-            </a>
+            </Button>
           </div>
         ) : null}
       </div>
 
-      <Link
-        href={profileHref}
-        className="mt-8 block cursor-pointer text-center text-[16px] font-semibold text-white"
-      >
-        {ui.backToBusiness(businessName)}
-      </Link>
+      {embedBooking ? null : (
+        <Link
+          href={profileHref}
+          className="mt-8 block cursor-pointer text-center text-[16px] font-semibold text-white"
+        >
+          {ui.backToBusiness(businessName)}
+        </Link>
+      )}
     </div>
   );
 }

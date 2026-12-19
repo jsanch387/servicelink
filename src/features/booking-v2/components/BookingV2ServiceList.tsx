@@ -21,6 +21,7 @@ import Link from 'next/link';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { BookingV2ServiceChoice } from '../server/loadBookingV2ServiceChoices';
 import { formatSetupDollars } from '../utils/formatSetupMoney';
+import { useBookingEmbedPath } from '@/features/website-embed/useBookingEmbedPath';
 import { ServiceSetupHeader } from './ServiceSetupHeader';
 
 export function BookingV2ServiceList({
@@ -29,13 +30,17 @@ export function BookingV2ServiceList({
   services,
   categories,
   sale,
+  entry = 'add',
 }: {
   businessSlug: string;
   bookingFlowLocale: PublicBookingFlowLocale;
   services: BookingV2ServiceChoice[];
   categories: ServiceCategoryRow[];
   sale: PublicActiveSale | null;
+  /** `start` is the website modal's first screen. `add` returns to the cart. */
+  entry?: 'start' | 'add';
 }) {
+  const keepEmbed = useBookingEmbedPath();
   const ui = publicBookingUi(bookingFlowLocale);
   const copy = ui.bookingV2;
   const showCategoryFilters = shouldShowPublicServiceCategoryFilters(
@@ -84,14 +89,17 @@ export function BookingV2ServiceList({
       <ServiceSetupHeader
         businessSlug={businessSlug}
         bookingFlowLocale={bookingFlowLocale}
-        backHref={getBusinessBookV2CartUrl(businessSlug, {
-          lang: bookingFlowLocale,
-        })}
+        hideBack={entry === 'start'}
+        backHref={keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, {
+            lang: bookingFlowLocale,
+          })
+        )}
         backLabel={copy.back}
       />
       <main className="flex flex-1 flex-col gap-5 px-5 pb-10 pt-7">
         <h1 className="text-[26px] font-bold leading-[1.15] tracking-[-0.6px] text-white">
-          {copy.addAService}
+          {entry === 'start' ? copy.servicesStep : copy.addAService}
         </h1>
         {showCategoryFilters ? (
           <PublicServiceCategoryFilters
@@ -111,6 +119,7 @@ export function BookingV2ServiceList({
               bookingFlowLocale={bookingFlowLocale}
               sale={sale}
               startingAtLabel={ui.serviceDetails.startingAt}
+              adding={entry === 'add'}
             />
           ))}
         </div>
@@ -125,23 +134,28 @@ function ServiceChoiceRow({
   bookingFlowLocale,
   sale,
   startingAtLabel,
+  adding,
 }: {
   service: BookingV2ServiceChoice;
   businessSlug: string;
   bookingFlowLocale: PublicBookingFlowLocale;
   sale: PublicActiveSale | null;
   startingAtLabel: string;
+  adding: boolean;
 }) {
+  const keepEmbed = useBookingEmbedPath();
   const salePrice = getServiceSalePriceCents(service.priceCents, sale);
   const dueCents = salePrice?.saleCents ?? service.priceCents;
 
   return (
     <Link
-      href={getBusinessBookV2SetupUrl(businessSlug, {
-        serviceId: service.id,
-        lang: bookingFlowLocale,
-        add: true,
-      })}
+      href={keepEmbed(
+        getBusinessBookV2SetupUrl(businessSlug, {
+          serviceId: service.id,
+          lang: bookingFlowLocale,
+          add: adding,
+        })
+      )}
       className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-[#262626] bg-[#181818] px-4 py-3.5 hover:bg-[#202020]"
     >
       <span className="min-w-0">

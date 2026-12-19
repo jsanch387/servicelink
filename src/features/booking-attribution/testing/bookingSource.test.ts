@@ -28,6 +28,10 @@ describe('formatBookingOriginLabel', () => {
       'Quote · Find detailers'
     );
     expect(formatBookingOriginLabel('owner', null)).toBe('Owner created');
+    expect(formatBookingOriginLabel('public', 'website', 'popup')).toBe(
+      'Your website · Pop-up'
+    );
+    expect(formatBookingOriginLabel('public', 'website')).toBe('Your website');
   });
 
   it('returns null for unknown origin', () => {

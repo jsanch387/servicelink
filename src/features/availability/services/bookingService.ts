@@ -8,8 +8,8 @@ import {
   validateOwnerBookingSlot,
 } from '@/features/availability/booking/server/validateOwnerBookingSlot';
 import type {
-  BookingReferralSource,
   BookingSource,
+  StoredBookingReferral,
 } from '@/features/booking-attribution/constants';
 import { upsertCustomerForBooking } from '@/features/customer-management/server/upsertCustomerForBooking';
 import {
@@ -45,7 +45,8 @@ export interface CreateBookingPayload {
   business_id: string;
   business_slug: string | null;
   booking_source: BookingSource | null;
-  referral_source: BookingReferralSource | null;
+  referral_source: StoredBookingReferral | null;
+  website_embed_mode: 'inline' | 'popup' | 'floating' | null;
   service_id: string | null;
   service_name: string;
   service_price_cents: number | null;
@@ -95,6 +96,7 @@ function mapCustomerToRow(
   | 'business_slug'
   | 'booking_source'
   | 'referral_source'
+  | 'website_embed_mode'
   | 'service_id'
   | 'service_name'
   | 'service_price_cents'
@@ -148,8 +150,10 @@ export async function createBooking(
     businessSlug: string;
     /** Server-derived origin. Required on every new appointment. */
     bookingSource: BookingSource;
-    /** Channel that sent the customer here (cookie-based); null for direct visits. */
-    referralSource?: BookingReferralSource | null;
+    /** Channel that sent the customer here; null for direct visits. */
+    referralSource?: StoredBookingReferral | null;
+    /** Website install. Set only with referralSource `website`. */
+    websiteEmbedMode?: 'inline' | 'popup' | 'floating' | null;
     serviceId?: string | null;
     serviceName: string;
     servicePriceCents?: number;
@@ -238,6 +242,10 @@ export async function createBooking(
     business_slug: payload.businessSlug || null,
     booking_source: payload.bookingSource,
     referral_source: payload.referralSource ?? null,
+    website_embed_mode:
+      payload.referralSource === 'website'
+        ? (payload.websiteEmbedMode ?? null)
+        : null,
     service_id: payload.serviceId ?? null,
     service_name: payload.serviceName.trim(),
     service_price_cents: payload.servicePriceCents ?? null,
@@ -479,6 +487,7 @@ export async function createBookingForExistingCustomer(
     business_slug: payload.businessSlug || null,
     booking_source: payload.bookingSource,
     referral_source: null,
+    website_embed_mode: null,
     service_id: payload.serviceId ?? null,
     service_name: payload.serviceName.trim(),
     service_price_cents: payload.servicePriceCents ?? null,

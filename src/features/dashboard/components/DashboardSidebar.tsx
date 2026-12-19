@@ -43,7 +43,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     can: access.can,
   });
   const showSettings = hasShopAccess && access.can('team.manage');
-  const settingsActive = pathname === ROUTES.DASHBOARD.SETTINGS;
+  const settingsActive =
+    pathname === ROUTES.DASHBOARD.SETTINGS ||
+    pathname.startsWith(`${ROUTES.DASHBOARD.SETTINGS}/`);
   const supportActive = pathname === ROUTES.DASHBOARD.CONTACT;
 
   return (

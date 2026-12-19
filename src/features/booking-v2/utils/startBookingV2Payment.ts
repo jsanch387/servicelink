@@ -68,6 +68,8 @@ export async function startBookingV2Payment(input: {
   deposit?: { type: 'fixed' | 'percent'; value: number } | null;
   /** Owner approves before the visit is confirmed. Skips Stripe. */
   appointmentRequest?: boolean;
+  /** Server-signed website install. The API verifies it before treating this as a request. */
+  websiteEmbedToken?: string | null;
 }): Promise<{ ok: true; redirected: boolean } | { ok: false; error: string }> {
   const schedule = input.cart.schedule;
   if (!schedule) {
@@ -143,6 +145,9 @@ export async function startBookingV2Payment(input: {
       paymentMethodSelected: bookingBody.paymentMethodSelected,
       depositType: input.deposit?.type ?? null,
       depositValue: input.deposit?.value ?? null,
+      ...(input.websiteEmbedToken
+        ? { websiteEmbedToken: input.websiteEmbedToken }
+        : {}),
     };
     const resume = new URLSearchParams();
     if (input.bookingFlowLocale === 'es') {
@@ -201,6 +206,9 @@ export async function startBookingV2Payment(input: {
           : input.paymentChoice === 'pay_in_person'
             ? 'pay_in_person'
             : 'none',
+        ...(input.websiteEmbedToken
+          ? { websiteEmbedToken: input.websiteEmbedToken }
+          : {}),
       }),
     });
     const json = (await res.json()) as { error?: string };

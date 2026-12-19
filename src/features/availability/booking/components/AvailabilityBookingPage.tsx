@@ -16,8 +16,8 @@ import {
   publicBookingUi,
 } from '@/libs/i18n/publicBookingUi';
 import {
+  PublicFlowBackHeader,
   PublicFlowBackNavLabel,
-  PublicFlowStickyBackHeader,
   publicFlowBackNavClassName,
 } from '@/components/shared';
 import {
@@ -27,6 +27,7 @@ import {
 import { CheckIcon } from '@heroicons/react/24/solid';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { isBookingEmbedParam } from '@/features/website-embed/bookingEmbedQuery';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { usePublicBlockedSlots } from '../hooks/usePublicBlockedSlots';
 import { usePublicBookingPolicyAgreement } from '../hooks/usePublicBookingPolicyAgreement';
@@ -856,6 +857,8 @@ export function AvailabilityBookingPage({
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const embedBooking =
+    isBookingEmbedParam(searchParams.get('embed')) && !isOwnerManualBooking;
   const searchKey = searchParams.toString();
   const stripeReturnSessionId = useMemo(
     () =>
@@ -1764,7 +1767,7 @@ export function AvailabilityBookingPage({
   return (
     <>
       {/* Match ServiceDetailsScreen: full-width sticky bar; back row uses max-w-2xl + page gutters. */}
-      <PublicFlowStickyBackHeader>
+      <PublicFlowBackHeader embed={embedBooking}>
         {isOwnerManualBooking ? (
           <Link href={ROUTES.DASHBOARD.BOOKINGS} className={headerClassName}>
             <PublicFlowBackNavLabel label={ui.nav.backToBookings} />
@@ -1830,7 +1833,7 @@ export function AvailabilityBookingPage({
             )}
           </>
         )}
-      </PublicFlowStickyBackHeader>
+      </PublicFlowBackHeader>
 
       <div className="flex flex-col min-h-[60vh] max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-24 w-full">
         <div className={`flex-1 ${quickScheduleVisible ? 'pb-8' : 'pb-28'}`}>

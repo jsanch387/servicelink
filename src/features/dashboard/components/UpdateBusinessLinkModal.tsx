@@ -75,25 +75,29 @@ export const UpdateBusinessLinkModal: React.FC<
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="" maxWidth="md">
-      <div className="space-y-6 -mt-2">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Edit your link
-          </h2>
-          <p className="text-gray-400 text-sm sm:text-base mt-2 leading-relaxed">
-            Your old URL will stop working. Pick a new ending, then save.
-          </p>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Edit your link"
+      maxWidth="md"
+      preventClose={saving}
+      fitKeyboard
+      panelMaxHeightClass="h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] sm:h-auto sm:max-h-[90vh]"
+      contentClassName="flex flex-col max-sm:min-h-0 max-sm:flex-1"
+    >
+      <div className="space-y-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:pb-0">
+        <p className="text-sm leading-relaxed text-white/60">
+          Your old link will stop working. Choose a new ending, then save.
+        </p>
 
-        {saveError && (
+        {saveError ? (
           <p className="text-sm text-red-400" role="alert">
             {saveError}
           </p>
-        )}
+        ) : null}
 
-        <div className="flex flex-col sm:flex-row rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden focus-within:border-white/30 focus-within:ring-1 focus-within:ring-white/20 min-w-0">
-          <span className="py-2.5 px-4 sm:py-3 text-gray-500 font-mono text-xs sm:text-sm border-b border-white/10 sm:border-b-0 sm:border-r flex-shrink-0">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-white/10 bg-white/[0.04] focus-within:border-white/30 focus-within:ring-1 focus-within:ring-white/20 sm:flex-row">
+          <span className="shrink-0 border-b border-white/10 px-3 py-2.5 text-sm text-white/45 sm:border-b-0 sm:border-r sm:py-3">
             {appDomain}/
           </span>
           <input
@@ -102,7 +106,7 @@ export const UpdateBusinessLinkModal: React.FC<
             onChange={e => setDraft(sanitizeSlugInput(e.target.value))}
             placeholder="my-business"
             maxLength={SLUG_MAX_LENGTH}
-            className="flex-1 min-w-0 py-3 px-4 bg-transparent text-white font-mono text-base outline-none placeholder:text-gray-500"
+            className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-white outline-none placeholder:text-white/35 sm:py-3"
             aria-label="New link slug"
             autoComplete="off"
             autoFocus
@@ -110,7 +114,7 @@ export const UpdateBusinessLinkModal: React.FC<
           />
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+        <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="secondary"
@@ -122,7 +126,7 @@ export const UpdateBusinessLinkModal: React.FC<
           </Button>
           <Button
             type="button"
-            variant="inverse"
+            variant="primary"
             onClick={handleSave}
             disabled={!canSave || saving}
             loading={saving}

@@ -96,6 +96,24 @@ export async function POST(request: NextRequest) {
       typeof body.businessSlug === 'string' ? body.businessSlug.trim() : '';
     const resumeQuery =
       typeof body.resumeQuery === 'string' ? body.resumeQuery.trim() : '';
+    const checkoutBookingPayload =
+      body.bookingPayload != null && typeof body.bookingPayload === 'object'
+        ? (body.bookingPayload as Record<string, unknown>)
+        : null;
+    if (
+      typeof checkoutBookingPayload?.websiteEmbedToken === 'string' &&
+      checkoutBookingPayload.websiteEmbedToken.trim()
+    ) {
+      logCheckoutDev('reject: website embed booking cannot open checkout');
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'This booking is a request. Refresh the page and send the request.',
+        },
+        { status: 400 }
+      );
+    }
     const parsedBookingPayload = parseBookingCheckoutDraftPayload(
       body.bookingPayload
     );

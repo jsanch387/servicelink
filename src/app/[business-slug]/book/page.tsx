@@ -52,14 +52,18 @@ import {
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
 import {
+  PublicFlowBackHeader,
   PublicFlowBackNavLabel,
-  PublicFlowStickyBackHeader,
   publicFlowBackNavClassName,
 } from '@/components/shared';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { BookFlowSwitch } from './BookFlowSwitch';
 
 // Force dynamic rendering
@@ -97,6 +101,8 @@ interface BookingRequestPageProps {
     addJob?: string;
     /** Owner test-appointment walkthrough. Keeps the service list on screen. */
     guide?: string;
+    /** `1` when this booking flow is inside the website modal. */
+    embed?: string;
   }>;
 }
 
@@ -259,6 +265,7 @@ export default async function BookingRequestPage({
     visit: visitParam,
     addJob: addJobParam,
     guide: guideParam,
+    embed: embedParam,
   } = sp;
 
   const isAddingAnotherJob = isPublicBookingAddJobQuery(addJobParam);
@@ -618,6 +625,13 @@ export default async function BookingRequestPage({
     bookPageBackLabel = ui.nav.backToProfile;
   }
 
+  const embedBooking = isBookingEmbedParam(embedParam);
+  if (embedBooking && !isOwnerManualBooking) {
+    bookPageBackHref = withBookingEmbedPath(bookPageBackHref, true);
+  }
+  const hideProfileBack =
+    embedBooking && bookPageBackLabel === ui.nav.backToProfile;
+
   /** V2 calendar + details + review render their own sticky back bar; avoid duplicate header. */
   const calendarFlowOwnsHeader =
     effectiveUseAvailabilityBooking &&
@@ -629,12 +643,12 @@ export default async function BookingRequestPage({
 
   return (
     <>
-      {!calendarFlowOwnsHeader && (
-        <PublicFlowStickyBackHeader>
+      {!calendarFlowOwnsHeader && !hideProfileBack && (
+        <PublicFlowBackHeader embed={embedBooking}>
           <Link href={bookPageBackHref} className={publicFlowBackNavClassName}>
             <PublicFlowBackNavLabel label={bookPageBackLabel} />
           </Link>
-        </PublicFlowStickyBackHeader>
+        </PublicFlowBackHeader>
       )}
 
       {calendarFlowOwnsHeader && isPublicMultiJobVisit ? (
