@@ -3,6 +3,7 @@
 import {
   Button,
   GlassCard,
+  IconButton,
   RequiredLabel,
   WarningCallout,
 } from '@/components/shared';
@@ -51,6 +52,10 @@ export const SettingsYourLinkSection: React.FC<
     ? rawLinkForCopy
     : `https://${rawLinkForCopy.replace(/^\/+/, '')}`;
   const displayLink = fullLinkForCopy.replace(/^https?:\/\//i, '');
+  const displayHost = `${APP_DOMAIN}/`;
+  const displaySlug = displayLink.startsWith(displayHost)
+    ? displayLink.slice(displayHost.length)
+    : currentSlug;
 
   const handleCopyLink = useCallback(() => {
     if (!fullLinkForCopy) return;
@@ -120,30 +125,16 @@ export const SettingsYourLinkSection: React.FC<
         }}
       />
 
-      <div className="mb-4 flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
-          <h2 className="text-base font-semibold text-white">Your link</h2>
-          {!linkGenerated && (
-            <RequiredLabel title="Add a link to share your profile" />
-          )}
-        </div>
-        {linkGenerated ? (
-          <button
-            type="button"
-            onClick={handleViewProfile}
-            className="shrink-0 cursor-pointer rounded-lg p-2.5 text-gray-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-            aria-label="Open live profile in a new tab"
-          >
-            <ArrowTopRightOnSquareIcon className="h-5 w-5" />
-          </button>
-        ) : null}
+      <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+        <h2 className="text-base font-semibold text-white">Your link</h2>
+        {!linkGenerated && (
+          <RequiredLabel title="Add a link to share your profile" />
+        )}
       </div>
 
       <GlassCard
         padding="none"
         rounded="rounded-2xl"
-        blurColor="bg-zinc-500"
-        showBlur={true}
         className="!h-auto w-full min-w-0 p-4 text-left"
       >
         {!linkGenerated ? (
@@ -154,15 +145,11 @@ export const SettingsYourLinkSection: React.FC<
           </div>
         ) : null}
 
-        {linkGenerated ? (
-          <p className="mb-4 text-sm leading-relaxed text-gray-400">
-            This is the link you share with customers so they can book you.
-          </p>
-        ) : (
-          <p className="mb-4 text-sm leading-relaxed text-gray-400">
+        {!linkGenerated ? (
+          <p className="mb-4 text-sm leading-relaxed text-white/60">
             Create the link you share with customers so they can book you.
           </p>
-        )}
+        ) : null}
 
         {!linkGenerated ? (
           <div className="space-y-4 min-w-0">
@@ -197,33 +184,47 @@ export const SettingsYourLinkSection: React.FC<
             </Button>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-col">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] py-2.5 pl-3.5 pr-2.5 text-left transition-colors hover:border-white/20"
-              aria-label={copied ? 'Copied' : 'Copy link'}
-              title={copied ? 'Copied' : 'Copy link'}
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p
+              className="min-w-0 truncate text-[15px] leading-snug"
+              title={fullLinkForCopy}
             >
-              <span
-                className="min-w-0 flex-1 truncate font-mono text-[13px] leading-snug text-gray-200 sm:text-sm"
-                title={fullLinkForCopy}
+              <span className="text-white/45">{displayHost}</span>
+              <span className="font-medium text-white">{displaySlug}</span>
+            </p>
+            <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+              <IconButton
+                size="sm"
+                className="h-9 w-9 rounded-[10px] p-0"
+                icon={
+                  copied ? (
+                    <CheckIcon className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <ClipboardDocumentIcon className="h-4 w-4" />
+                  )
+                }
+                onClick={handleCopyLink}
+                aria-label={copied ? 'Copied' : 'Copy link'}
+                title={copied ? 'Copied' : 'Copy link'}
+              />
+              <IconButton
+                size="sm"
+                className="h-9 w-9 rounded-[10px] p-0"
+                icon={<ArrowTopRightOnSquareIcon className="h-4 w-4" />}
+                onClick={handleViewProfile}
+                aria-label="Open live profile in a new tab"
+                title="Open live profile"
+              />
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="ml-1"
+                onClick={() => setShowUpdateLinkModal(true)}
               >
-                {displayLink}
-              </span>
-              {copied ? (
-                <CheckIcon className="h-4 w-4 shrink-0 text-emerald-500" />
-              ) : (
-                <ClipboardDocumentIcon className="h-4 w-4 shrink-0 text-zinc-500" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowUpdateLinkModal(true)}
-              className="mt-3 ml-auto block text-right cursor-pointer text-xs text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
-            >
-              Edit link
-            </button>
+                Edit link
+              </Button>
+            </div>
           </div>
         )}
       </GlassCard>

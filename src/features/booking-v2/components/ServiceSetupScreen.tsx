@@ -17,6 +17,10 @@ import type { BookingV2AssetKind } from '@/features/booking-v2/bookingV2AssetKin
 import { bookingV2ColumnClass } from '@/features/booking-v2/bookingV2Column';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import { useRouter } from 'next/navigation';
+import {
+  useBookingEmbed,
+  useBookingEmbedPath,
+} from '@/features/website-embed/useBookingEmbedPath';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { BookingV2Pet, BookingV2Vehicle } from '../types';
 import {
@@ -67,6 +71,8 @@ export function ServiceSetupScreen({
 }) {
   const ui = publicBookingUi(bookingFlowLocale).bookingV2;
   const router = useRouter();
+  const embedBooking = useBookingEmbed();
+  const keepEmbed = useBookingEmbedPath();
   const [editReady, setEditReady] = useState(intent !== 'edit');
   const priceOptionIds = priceOptions.map(option => option.id);
   const [selectedPriceOptionId, setSelectedPriceOptionId] = useState<
@@ -201,7 +207,9 @@ export function ServiceSetupScreen({
       saveBookingV2SetupItem(businessSlug, item);
     }
     router.push(
-      getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+      keepEmbed(
+        getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+      )
     );
   };
 
@@ -209,10 +217,18 @@ export function ServiceSetupScreen({
 
   const backHref =
     intent === 'add'
-      ? getBusinessBookV2ServicesUrl(businessSlug, { lang: bookingFlowLocale })
+      ? keepEmbed(
+          getBusinessBookV2ServicesUrl(businessSlug, {
+            lang: bookingFlowLocale,
+          })
+        )
       : intent === 'edit'
-        ? getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
-        : undefined;
+        ? keepEmbed(
+            getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+          )
+        : embedBooking
+          ? keepEmbed(`/${encodeURIComponent(businessSlug)}/book/v2`)
+          : undefined;
 
   return (
     <div

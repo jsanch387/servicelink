@@ -9,6 +9,7 @@ const mockRouterPush = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockRouterPush, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -57,6 +58,23 @@ vi.mock('@/components/shared', () => ({
   publicFlowBackNavClassName: 'mock-back-nav',
   PublicFlowStickyBackHeader: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="public-flow-sticky-back-header">{children}</div>
+  ),
+  PublicFlowBackHeader: ({
+    children,
+    embed,
+  }: {
+    children: React.ReactNode;
+    embed?: boolean;
+  }) => (
+    <div
+      data-testid={
+        embed
+          ? 'public-flow-floating-back-header'
+          : 'public-flow-sticky-back-header'
+      }
+    >
+      {children}
+    </div>
   ),
   PublicFlowBackNavLabel: ({ label }: { label: string }) => (
     <span>{label}</span>

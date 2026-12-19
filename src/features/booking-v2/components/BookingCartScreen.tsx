@@ -17,6 +17,10 @@ import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  useBookingEmbed,
+  useBookingEmbedPath,
+} from '@/features/website-embed/useBookingEmbedPath';
 import React, { useEffect, useState } from 'react';
 import type { BookingV2Cart, BookingV2ServiceLocation } from '../types';
 import { cartVisitTotals } from '../utils/cartVisitTotals';
@@ -44,6 +48,8 @@ export function BookingCartScreen({
   const flowUi = publicBookingUi(bookingFlowLocale);
   const ui = flowUi.bookingV2;
   const router = useRouter();
+  const embedBooking = useBookingEmbed();
+  const keepEmbed = useBookingEmbedPath();
   const [cart, setCart] = useState<BookingV2Cart | null>(null);
 
   useEffect(() => {
@@ -75,12 +81,16 @@ export function BookingCartScreen({
       : null;
   const firstItem = cart.items[0];
   const backHref = firstItem
-    ? getBusinessBookV2SetupUrl(businessSlug, {
-        serviceId: firstItem.serviceId,
-        lang: bookingFlowLocale,
-        editIndex: 0,
-      })
-    : getPublicBusinessProfilePath(businessSlug, { lang: bookingFlowLocale });
+    ? keepEmbed(
+        getBusinessBookV2SetupUrl(businessSlug, {
+          serviceId: firstItem.serviceId,
+          lang: bookingFlowLocale,
+          editIndex: 0,
+        })
+      )
+    : embedBooking
+      ? keepEmbed(`/${encodeURIComponent(businessSlug)}/book/v2`)
+      : getPublicBusinessProfilePath(businessSlug, { lang: bookingFlowLocale });
 
   return (
     <div
@@ -90,7 +100,7 @@ export function BookingCartScreen({
         businessSlug={businessSlug}
         bookingFlowLocale={bookingFlowLocale}
         backHref={backHref}
-        backLabel={firstItem ? ui.back : ui.backToProfile}
+        backLabel={firstItem || embedBooking ? ui.back : ui.backToProfile}
       />
       <main className="flex flex-1 flex-col gap-7 px-5 pb-36 pt-7">
         <div>
@@ -127,9 +137,11 @@ export function BookingCartScreen({
             </p>
           ) : (
             <Link
-              href={getBusinessBookV2ServicesUrl(businessSlug, {
-                lang: bookingFlowLocale,
-              })}
+              href={keepEmbed(
+                getBusinessBookV2ServicesUrl(businessSlug, {
+                  lang: bookingFlowLocale,
+                })
+              )}
               className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-[#262626] bg-[#181818] px-4 py-3.5 text-left hover:bg-[#202020]"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2A2A2A] text-white">
@@ -156,11 +168,13 @@ export function BookingCartScreen({
           actionLabel={asksLocation ? ui.continue : undefined}
           onPickTime={() =>
             router.push(
-              (asksLocation
-                ? getBusinessBookV2PlaceUrl
-                : getBusinessBookV2TimeUrl)(businessSlug, {
-                lang: bookingFlowLocale,
-              })
+              keepEmbed(
+                (asksLocation
+                  ? getBusinessBookV2PlaceUrl
+                  : getBusinessBookV2TimeUrl)(businessSlug, {
+                  lang: bookingFlowLocale,
+                })
+              )
             )
           }
           bookingFlowLocale={bookingFlowLocale}

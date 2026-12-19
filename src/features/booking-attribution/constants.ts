@@ -26,6 +26,16 @@ export const BOOKING_REFERRAL_SOURCES = ['marketplace'] as const;
 
 export type BookingReferralSource = (typeof BOOKING_REFERRAL_SOURCES)[number];
 
+/**
+ * Website install. Not accepted from `?ref=` — only a server-signed embed
+ * token can write this onto a booking.
+ */
+export const WEBSITE_BOOKING_REFERRAL_SOURCE = 'website' as const;
+
+export type StoredBookingReferral =
+  | BookingReferralSource
+  | typeof WEBSITE_BOOKING_REFERRAL_SOURCE;
+
 /** Value used on `/find-detailers` listing links; see `BOOKING_REFERRAL_QUERY`. */
 export const MARKETPLACE_BOOKING_REFERRAL_SOURCE: BookingReferralSource =
   'marketplace';

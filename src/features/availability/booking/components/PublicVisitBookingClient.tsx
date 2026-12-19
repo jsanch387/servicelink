@@ -13,7 +13,11 @@ import type { TimeOffInterval } from '../types';
 import type { PublicBookingServiceLocation } from '@/features/business-profile/utils/publicServiceLocation';
 import type { PublicActiveSale } from '@/features/marketing/types/publicActiveSale';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AvailabilityBookingPage } from './AvailabilityBookingPage';
 import { BookFlowLoadingState } from './BookFlowLoadingState';
@@ -76,6 +80,7 @@ export function PublicVisitBookingClient({
   requireBookingApproval = false,
 }: PublicVisitBookingClientProps) {
   const router = useRouter();
+  const embedBooking = isBookingEmbedParam(useSearchParams().get('embed'));
   const ui = publicBookingUi(bookingFlowLocale);
   const [jobs, setJobs] = useState<PublicBookingJobDraft[] | null>(null);
   const [locationChoice, setLocationChoice] = useState<
@@ -93,7 +98,10 @@ export function PublicVisitBookingClient({
         return;
       }
       router.replace(
-        getBusinessBookPath(businessSlug, { lang: bookingFlowLocale })
+        withBookingEmbedPath(
+          getBusinessBookPath(businessSlug, { lang: bookingFlowLocale }),
+          embedBooking
+        )
       );
       return;
     }
@@ -109,15 +117,19 @@ export function PublicVisitBookingClient({
     initialCustomerServiceChoice,
     router,
     stripeCheckoutSessionId,
+    embedBooking,
   ]);
 
   const addAnotherHref = useMemo(() => {
     if (!jobs || jobs.length >= PUBLIC_BOOKING_MAX_JOBS) return undefined;
-    return getBusinessBookPath(businessSlug, {
-      lang: bookingFlowLocale,
-      addJob: true,
-    });
-  }, [jobs, businessSlug, bookingFlowLocale]);
+    return withBookingEmbedPath(
+      getBusinessBookPath(businessSlug, {
+        lang: bookingFlowLocale,
+        addJob: true,
+      }),
+      embedBooking
+    );
+  }, [jobs, businessSlug, bookingFlowLocale, embedBooking]);
 
   /** Calendar back: edit the one service, or manage services without wiping the cart. */
   const resolvedExit = useMemo(() => {
@@ -131,6 +143,15 @@ export function PublicVisitBookingClient({
         locationChoice ?? undefined
       );
       if (!openedServiceDetails) {
+        if (embedBooking) {
+          return {
+            href: withBookingEmbedPath(
+              getBusinessBookPath(businessSlug, { lang: bookingFlowLocale }),
+              true
+            ),
+            label: ui.nav.backToServices,
+          };
+        }
         return {
           href: getPublicBusinessProfilePath(businessSlug, {
             lang: bookingFlowLocale,
@@ -139,19 +160,25 @@ export function PublicVisitBookingClient({
         };
       }
       return {
-        href: getBusinessBookDetailsPath(businessSlug, job.serviceId, {
-          lang: bookingFlowLocale,
-          // Explicit edit — keep contact/schedule; do not treat as a fresh start.
-          editVisit: true,
-        }),
+        href: withBookingEmbedPath(
+          getBusinessBookDetailsPath(businessSlug, job.serviceId, {
+            lang: bookingFlowLocale,
+            // Explicit edit — keep contact/schedule; do not treat as a fresh start.
+            editVisit: true,
+          }),
+          embedBooking
+        ),
         label: ui.nav.backToService,
       };
     }
     return {
-      href: getBusinessBookPath(businessSlug, {
-        lang: bookingFlowLocale,
-        addJob: true,
-      }),
+      href: withBookingEmbedPath(
+        getBusinessBookPath(businessSlug, {
+          lang: bookingFlowLocale,
+          addJob: true,
+        }),
+        embedBooking
+      ),
       label: ui.nav.backToServices,
     };
   }, [
@@ -160,6 +187,7 @@ export function PublicVisitBookingClient({
     bookingFlowLocale,
     exitCalendarFlowHref,
     exitCalendarFlowLabel,
+    embedBooking,
     locationChoice,
     ui.nav.backToProfile,
     ui.nav.backToService,
@@ -170,7 +198,10 @@ export function PublicVisitBookingClient({
     const next = removePublicBookingJob(businessSlug, localId);
     if (!next) {
       router.replace(
-        getBusinessBookPath(businessSlug, { lang: bookingFlowLocale })
+        withBookingEmbedPath(
+          getBusinessBookPath(businessSlug, { lang: bookingFlowLocale }),
+          embedBooking
+        )
       );
       return;
     }

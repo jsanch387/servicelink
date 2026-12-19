@@ -34,13 +34,17 @@ import type {
 } from '@/features/services/api/getServiceWithAddOnsForBooking';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import {
+  PublicFlowBackHeader,
   PublicFlowBackNavLabel,
-  PublicFlowStickyBackHeader,
   publicFlowBackNavClassName,
 } from '@/components/shared';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 import { useCallback, useMemo, useState } from 'react';
 import { BookFlowAdvancingOverlay } from '@/features/availability/booking/components/BookFlowLoadingState';
 import { AddOnSelector } from './AddOnSelector';
@@ -144,6 +148,7 @@ export function ServiceDetailsScreen({
   bookingPolicy = null,
 }: ServiceDetailsScreenProps) {
   const router = useRouter();
+  const embedBooking = isBookingEmbedParam(useSearchParams().get('embed'));
   const ui = useMemo(
     () => publicBookingUi(bookingFlowLocale),
     [bookingFlowLocale]
@@ -226,26 +231,31 @@ export function ServiceDetailsScreen({
       ? 'location'
       : 'price';
 
-    return getBusinessBookScheduleUrl(businessSlug, {
-      serviceId,
-      priceOptionId:
-        needsPriceStep && selectedPriceOptionId
-          ? selectedPriceOptionId
-          : undefined,
-      addOnIds:
-        selectedAddOnIds.size > 0
-          ? Array.from(selectedAddOnIds).join(',')
-          : undefined,
-      detailsStep: detailsStepForBack,
-      serviceLocationType:
-        needsLocationStep &&
-        (customerServiceChoice === 'mobile' || customerServiceChoice === 'shop')
-          ? customerServiceChoice
-          : undefined,
-      forOwner: isOwnerManualBooking,
-      lang: bookingFlowLocale,
-    });
+    return withBookingEmbedPath(
+      getBusinessBookScheduleUrl(businessSlug, {
+        serviceId,
+        priceOptionId:
+          needsPriceStep && selectedPriceOptionId
+            ? selectedPriceOptionId
+            : undefined,
+        addOnIds:
+          selectedAddOnIds.size > 0
+            ? Array.from(selectedAddOnIds).join(',')
+            : undefined,
+        detailsStep: detailsStepForBack,
+        serviceLocationType:
+          needsLocationStep &&
+          (customerServiceChoice === 'mobile' ||
+            customerServiceChoice === 'shop')
+            ? customerServiceChoice
+            : undefined,
+        forOwner: isOwnerManualBooking,
+        lang: bookingFlowLocale,
+      }),
+      embedBooking
+    );
   }, [
+    embedBooking,
     businessSlug,
     serviceId,
     needsPriceStep,
@@ -330,10 +340,13 @@ export function ServiceDetailsScreen({
     }
     setIsNavigatingToCalendar(true);
     router.push(
-      getBusinessBookVisitUrl(businessSlug, {
-        serviceLocationType: locationType,
-        lang: bookingFlowLocale,
-      })
+      withBookingEmbedPath(
+        getBusinessBookVisitUrl(businessSlug, {
+          serviceLocationType: locationType,
+          lang: bookingFlowLocale,
+        }),
+        embedBooking
+      )
     );
   }, [
     addingAnotherJob,
@@ -348,6 +361,7 @@ export function ServiceDetailsScreen({
     needsLocationStep,
     customerServiceChoice,
     bookingFlowLocale,
+    embedBooking,
     router,
     ui.multiJob.maxJobsReachedToast,
     ui.multiJob.couldNotAddServiceToast,
@@ -375,23 +389,26 @@ export function ServiceDetailsScreen({
     customerServiceChoice === 'shop' &&
     !serviceLocation.hasCompleteShopAddress;
 
-  const exitDetailsHref = isOwnerManualBooking
-    ? getBusinessBookPath(businessSlug, {
-        forOwner: true,
-        entry: 'services',
-        lang: bookingFlowLocale,
-      })
-    : addingAnotherJob
+  const exitDetailsHref = withBookingEmbedPath(
+    isOwnerManualBooking
       ? getBusinessBookPath(businessSlug, {
+          forOwner: true,
+          entry: 'services',
           lang: bookingFlowLocale,
-          addJob: true,
         })
-      : getPublicBusinessProfilePath(businessSlug, {
-          lang: bookingFlowLocale,
-        });
+      : addingAnotherJob || embedBooking
+        ? getBusinessBookPath(businessSlug, {
+            lang: bookingFlowLocale,
+            addJob: addingAnotherJob,
+          })
+        : getPublicBusinessProfilePath(businessSlug, {
+            lang: bookingFlowLocale,
+          }),
+    embedBooking
+  );
   const exitDetailsLabel = isOwnerManualBooking
     ? ui.nav.backToServices
-    : addingAnotherJob
+    : addingAnotherJob || embedBooking
       ? ui.nav.backToServices
       : ui.serviceDetails.backToProfile;
 
@@ -424,7 +441,7 @@ export function ServiceDetailsScreen({
 
   return (
     <>
-      <PublicFlowStickyBackHeader>
+      <PublicFlowBackHeader embed={embedBooking && !isOwnerManualBooking}>
         {isOwnerManualBooking ? (
           <Link href={ROUTES.DASHBOARD.BOOKINGS} className={backNavClassName}>
             <PublicFlowBackNavLabel label={ui.nav.backToBookings} />
@@ -446,7 +463,7 @@ export function ServiceDetailsScreen({
             )}
           </>
         )}
-      </PublicFlowStickyBackHeader>
+      </PublicFlowBackHeader>
 
       <div className="flex flex-col min-h-[60vh] max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pb-24 w-full">
         <div className="flex-1 pb-28">

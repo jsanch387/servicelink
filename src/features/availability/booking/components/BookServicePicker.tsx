@@ -41,7 +41,11 @@ import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import { ShoppingBagIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  isBookingEmbedParam,
+  withBookingEmbedPath,
+} from '@/features/website-embed/bookingEmbedQuery';
 
 export interface BookServicePickerItem {
   id: string;
@@ -111,6 +115,8 @@ export function BookServicePicker({
   bookingPolicy = null,
 }: BookServicePickerProps) {
   const router = useRouter();
+  const embedBooking = isBookingEmbedParam(useSearchParams().get('embed'));
+  const keepEmbed = (href: string) => withBookingEmbedPath(href, embedBooking);
   const guided = useOwnerTestGuidePhase() === 'public';
   const ui = publicBookingUi(bookingFlowLocale);
   const policyAgreement = usePublicBookingPolicyAgreement({
@@ -359,14 +365,16 @@ export function BookServicePicker({
               onClick={() => {
                 if (!canContinueCustom) return;
                 router.push(
-                  getBusinessBookCustomScheduleUrl(businessSlug, {
-                    serviceName: customName,
-                    priceCents: customPriceCents,
-                    durationMinutes: customDurationMinutes,
-                    notes: customNotes.trim() || undefined,
-                    forOwner: true,
-                    lang: bookingFlowLocale,
-                  })
+                  keepEmbed(
+                    getBusinessBookCustomScheduleUrl(businessSlug, {
+                      serviceName: customName,
+                      priceCents: customPriceCents,
+                      durationMinutes: customDurationMinutes,
+                      notes: customNotes.trim() || undefined,
+                      forOwner: true,
+                      lang: bookingFlowLocale,
+                    })
+                  )
                 );
               }}
             >
@@ -415,11 +423,13 @@ export function BookServicePicker({
       setCartJobs([]);
       setShowUnfinishedResume(false);
     }
-    const href = getBusinessBookDetailsPath(businessSlug, selectedServiceId, {
-      forOwner: isOwnerManualBooking,
-      lang: bookingFlowLocale,
-      addJob: addingAnotherJob,
-    });
+    const href = keepEmbed(
+      getBusinessBookDetailsPath(businessSlug, selectedServiceId, {
+        forOwner: isOwnerManualBooking,
+        lang: bookingFlowLocale,
+        addJob: addingAnotherJob,
+      })
+    );
     void router.prefetch(href);
     policyAgreement.runAfterAgreement(() => {
       router.push(href);
@@ -489,9 +499,11 @@ export function BookServicePicker({
                 fullWidth
                 className="font-semibold"
                 onClick={() => {
-                  const href = getBusinessBookVisitUrl(businessSlug, {
-                    lang: bookingFlowLocale,
-                  });
+                  const href = keepEmbed(
+                    getBusinessBookVisitUrl(businessSlug, {
+                      lang: bookingFlowLocale,
+                    })
+                  );
                   void router.prefetch(href);
                   policyAgreement.runAfterAgreement(() => {
                     router.push(href);
@@ -552,9 +564,11 @@ export function BookServicePicker({
               fullWidth
               className="mt-3 font-semibold"
               onClick={() => {
-                const href = getBusinessBookVisitUrl(businessSlug, {
-                  lang: bookingFlowLocale,
-                });
+                const href = keepEmbed(
+                  getBusinessBookVisitUrl(businessSlug, {
+                    lang: bookingFlowLocale,
+                  })
+                );
                 void router.prefetch(href);
                 policyAgreement.runAfterAgreement(() => {
                   router.push(href);

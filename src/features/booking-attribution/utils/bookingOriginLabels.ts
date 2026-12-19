@@ -1,5 +1,6 @@
 import type { BookingReferralSource, BookingSource } from '../constants';
-import { isBookingSource } from '../constants';
+import { isBookingSource, WEBSITE_BOOKING_REFERRAL_SOURCE } from '../constants';
+import type { WebsiteEmbedInstallMode } from '@/features/website-embed/bookingEmbedQuery';
 import { parseBookingReferralSource } from './bookingReferralCookieValue';
 
 export const BOOKING_SOURCE_LABELS: Record<BookingSource, string> = {
@@ -16,6 +17,15 @@ export const BOOKING_REFERRAL_SOURCE_LABELS: Record<
   marketplace: 'Find detailers',
 };
 
+export const WEBSITE_EMBED_MODE_LABELS: Record<
+  WebsiteEmbedInstallMode,
+  string
+> = {
+  inline: 'Inline',
+  popup: 'Pop-up',
+  floating: 'Floating button',
+};
+
 export function bookingSourceLabel(
   source: string | null | undefined
 ): string | null {
@@ -29,11 +39,21 @@ export function bookingReferralSourceLabel(
   return parsed ? BOOKING_REFERRAL_SOURCE_LABELS[parsed] : null;
 }
 
-/** e.g. "Quote · Find detailers" or "Booking link". */
+/** e.g. "Quote · Find detailers", "Booking link", or "Your website · Pop-up". */
 export function formatBookingOriginLabel(
   source: string | null | undefined,
-  referral: string | null | undefined
+  referral: string | null | undefined,
+  websiteEmbedMode?: string | null
 ): string | null {
+  if (referral === WEBSITE_BOOKING_REFERRAL_SOURCE) {
+    const mode =
+      websiteEmbedMode === 'inline' ||
+      websiteEmbedMode === 'popup' ||
+      websiteEmbedMode === 'floating'
+        ? WEBSITE_EMBED_MODE_LABELS[websiteEmbedMode]
+        : null;
+    return mode ? `Your website · ${mode}` : 'Your website';
+  }
   const origin = bookingSourceLabel(source);
   if (!origin) return null;
   const channel = bookingReferralSourceLabel(referral);

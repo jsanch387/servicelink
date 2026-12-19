@@ -7,6 +7,7 @@ import {
   type PublicBookingFlowLocale,
 } from '@/constants/routes';
 import { BookFlowLoadingState } from '@/features/availability/booking/components/BookFlowLoadingState';
+import { useBookingEmbedPath } from '@/features/website-embed/useBookingEmbedPath';
 import { usePublicBlockedSlots } from '@/features/availability/booking/hooks/usePublicBlockedSlots';
 import {
   findEarliestAvailableSlot,
@@ -65,6 +66,7 @@ export function BookingTimeScreen({
 }) {
   const ui = publicBookingUi(bookingFlowLocale).bookingV2;
   const router = useRouter();
+  const keepEmbed = useBookingEmbedPath();
   const { blockedSlots, loading: slotsLoading } =
     usePublicBlockedSlots(businessSlug);
   const [cart, setCart] = useState<BookingV2Cart | null>(null);
@@ -110,13 +112,17 @@ export function BookingTimeScreen({
     const nextCart = readBookingV2Cart(businessSlug);
     if (nextCart.items.length === 0) {
       router.replace(
-        getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2CartUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
     if (locationChoiceRequired && !nextCart.serviceLocation) {
       router.replace(
-        getBusinessBookV2PlaceUrl(businessSlug, { lang: bookingFlowLocale })
+        keepEmbed(
+          getBusinessBookV2PlaceUrl(businessSlug, { lang: bookingFlowLocale })
+        )
       );
       return;
     }
@@ -128,6 +134,7 @@ export function BookingTimeScreen({
     bookingFlowLocale,
     locationChoiceRequired,
     router,
+    keepEmbed,
   ]);
 
   useEffect(() => {
@@ -197,9 +204,11 @@ export function BookingTimeScreen({
   if (!cart || !slotsSettled) return <BookFlowLoadingState />;
 
   const totals = cartVisitTotals(cart.items);
-  const cartHref = getBusinessBookV2CartUrl(businessSlug, {
-    lang: bookingFlowLocale,
-  });
+  const cartHref = keepEmbed(
+    getBusinessBookV2CartUrl(businessSlug, {
+      lang: bookingFlowLocale,
+    })
+  );
   const summary = visitSummary(cart, bookingFlowLocale, ui.serviceCount);
   const soonest =
     earliest &&
@@ -241,9 +250,11 @@ export function BookingTimeScreen({
         bookingFlowLocale={bookingFlowLocale}
         backHref={
           locationChoiceRequired
-            ? getBusinessBookV2PlaceUrl(businessSlug, {
-                lang: bookingFlowLocale,
-              })
+            ? keepEmbed(
+                getBusinessBookV2PlaceUrl(businessSlug, {
+                  lang: bookingFlowLocale,
+                })
+              )
             : cartHref
         }
         backLabel={ui.back}
@@ -359,9 +370,11 @@ export function BookingTimeScreen({
           continueLabel={ui.continue}
           onContinue={() =>
             router.push(
-              getBusinessBookV2DetailsUrl(businessSlug, {
-                lang: bookingFlowLocale,
-              })
+              keepEmbed(
+                getBusinessBookV2DetailsUrl(businessSlug, {
+                  lang: bookingFlowLocale,
+                })
+              )
             )
           }
         />

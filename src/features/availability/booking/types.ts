@@ -296,6 +296,11 @@ export interface CreateBookingRequest {
    */
   ownerTest?: boolean;
   /**
+   * Server-signed proof this booking was opened from the shop website.
+   * The server ignores a missing or forged value.
+   */
+  websiteEmbedToken?: string;
+  /**
    * Multi-job appointment (1…N). When present, creates **one** booking row with
    * jobs stored in `job_details`. Appointment duration = sum of job durations.
    * Owner: up to 20 (custom jobs allowed). Public: up to 4, catalog `serviceId` required.

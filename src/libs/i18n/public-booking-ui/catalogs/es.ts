@@ -679,7 +679,7 @@ export const publicBookingUiEs: PublicBookingUi = {
     zip: 'C.P.',
     zipPlaceholder: '78701',
     noteForUs: 'Nota para nosotros',
-    reviewAndPay: 'Revisar y pagar',
+    reviewAndPay: 'Revisar',
     price: 'Precio',
     subtotal: 'Subtotal',
     havePromoCode: '¿Tienes un código promocional?',

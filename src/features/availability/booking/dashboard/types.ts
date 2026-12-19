@@ -71,6 +71,8 @@ export interface AvailabilityBookingDisplay {
   id: string;
   /** Server-derived origin of this booking; null for legacy/system rows. */
   bookingSource?: BookingSource | null;
+  /** Channel label, including the website install when this came from the shop site. */
+  bookingOriginLabel?: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail: string;

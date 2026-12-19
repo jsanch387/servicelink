@@ -12,7 +12,6 @@ export const SettingsLogoutButton: React.FC = () => {
     <Button
       type="button"
       variant="secondary"
-      fullWidth
       onClick={() => void signOutAndRedirect()}
       disabled={loading}
       icon={<ArrowRightStartOnRectangleIcon className="h-3.5 w-3.5" />}

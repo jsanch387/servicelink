@@ -10,6 +10,8 @@
  */
 
 import { resolvePublicBookingFreeTierGate } from '@/features/availability/booking/server/publicBookingFreeTierCap';
+import { WEBSITE_BOOKING_REFERRAL_SOURCE } from '@/features/booking-attribution/constants';
+import { readWebsiteEmbedBookingClaim } from '@/features/website-embed/server/websiteEmbedBookingToken';
 import type { CreateBookingRequest } from '@/features/availability/booking/types';
 import {
   bookingCustomerPayloadErrorMessage,
@@ -550,10 +552,31 @@ export async function POST(request: NextRequest) {
       supabase,
       businessId
     );
+    const websiteEmbed = ownerManualBooking
+      ? ({ status: 'absent' } as const)
+      : readWebsiteEmbedBookingClaim({
+          token: body.websiteEmbedToken,
+          businessSlug,
+        });
+    if (websiteEmbed.status === 'invalid') {
+      return publicBookingJson(
+        requestId,
+        {
+          success: false,
+          error: 'Please refresh the page and send your request again.',
+        },
+        400
+      );
+    }
     const appointmentRequest =
       !ownerManualBooking &&
-      !isOwnerTestBooking &&
-      availabilityRow?.public_booking_approval_required === true;
+      (websiteEmbed.status === 'valid' ||
+        (!isOwnerTestBooking &&
+          availabilityRow?.public_booking_approval_required === true));
+    const websiteReferral =
+      websiteEmbed.status === 'valid' ? WEBSITE_BOOKING_REFERRAL_SOURCE : null;
+    const websiteEmbedMode =
+      websiteEmbed.status === 'valid' ? websiteEmbed.mode : null;
     const durationMinutes = parsedJobs
       ? sumJobDurationMinutes(parsedJobs)
       : body.durationMinutes!;
@@ -816,7 +839,8 @@ export async function POST(request: NextRequest) {
 
       const referralSource = ownerManualBooking
         ? null
-        : bookingReferralSourceForBusiness(request, businessSlug);
+        : (websiteReferral ??
+          bookingReferralSourceForBusiness(request, businessSlug));
 
       let result: { id: string; customerId: string; visitId: string };
       try {
@@ -825,6 +849,7 @@ export async function POST(request: NextRequest) {
           businessSlug,
           bookingSource: ownerManualBooking ? 'owner' : 'public',
           referralSource,
+          websiteEmbedMode,
           serviceId: singleCatalogServiceId,
           serviceName: serviceNameSummary,
           servicePriceCents: moneyFields.servicePriceCents,
@@ -1155,13 +1180,15 @@ export async function POST(request: NextRequest) {
     // Owner-created bookings never belong to a customer acquisition channel.
     const referralSource = ownerManualBooking
       ? null
-      : bookingReferralSourceForBusiness(request, businessSlug);
+      : (websiteReferral ??
+        bookingReferralSourceForBusiness(request, businessSlug));
 
     const result = await createBooking(supabase, {
       businessId,
       businessSlug,
       bookingSource: ownerManualBooking ? 'owner' : 'public',
       referralSource,
+      websiteEmbedMode,
       serviceId: body.serviceId,
       serviceName: storedServiceName,
       servicePriceCents: basePriceForEmail,

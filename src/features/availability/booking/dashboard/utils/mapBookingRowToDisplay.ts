@@ -5,6 +5,7 @@
 
 import { normalizeWallClockHm } from '@/features/availability/types/blockTime';
 import { isBookingSource } from '@/features/booking-attribution/constants';
+import { formatBookingOriginLabel } from '@/features/booking-attribution/utils/bookingOriginLabels';
 import type {
   AvailabilityBookingDisplay,
   AvailabilityBookingJobDisplay,
@@ -23,6 +24,8 @@ export interface BookingRow {
   business_id: string;
   business_slug: string | null;
   booking_source?: string | null;
+  referral_source?: string | null;
+  website_embed_mode?: string | null;
   service_id: string | null;
   service_name: string;
   service_price_cents: number | null;
@@ -151,6 +154,11 @@ export function mapBookingRowToDisplay(
     bookingSource: isBookingSource(row.booking_source)
       ? row.booking_source
       : null,
+    bookingOriginLabel: formatBookingOriginLabel(
+      row.booking_source,
+      row.referral_source,
+      row.website_embed_mode
+    ),
     customerName: row.customer_name,
     customerPhone: row.customer_phone ?? '',
     customerEmail: row.customer_email ?? '',

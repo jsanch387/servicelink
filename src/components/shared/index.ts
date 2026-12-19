@@ -4,7 +4,9 @@ export { Input } from './Input';
 export { MoneyInput } from './MoneyInput';
 export {
   PublicFlowBackChevron,
+  PublicFlowBackHeader,
   PublicFlowBackNavLabel,
+  PublicFlowFloatingBackHeader,
   PublicFlowStickyBackHeader,
   publicFlowBackNavClassName,
   publicFlowStickyBackHeaderClassName,

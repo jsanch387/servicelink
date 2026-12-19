@@ -419,6 +419,11 @@ export function AvailabilityBookingDetailPanel({
                   {formatDurationMinutes(booking.serviceDurationMinutes)}
                 </span>
               </p>
+              {booking.bookingOriginLabel ? (
+                <p className="mt-2 text-sm text-gray-400">
+                  {booking.bookingOriginLabel}
+                </p>
+              ) : null}
               {onAssign ? (
                 <div className="mt-4 border-t border-white/[0.06] pt-4">
                   <BookingAssigneeField

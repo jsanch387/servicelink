@@ -14,6 +14,7 @@ export function ServiceSetupHeader({
   bookingFlowLocale,
   backHref,
   backLabel,
+  hideBack = false,
   step = 1,
   stepTitle,
 }: {
@@ -21,6 +22,8 @@ export function ServiceSetupHeader({
   bookingFlowLocale: PublicBookingFlowLocale;
   backHref?: string;
   backLabel?: string;
+  /** Website modal start: there is no profile to leave. */
+  hideBack?: boolean;
   /** 1-based step. Fills that many progress segments. */
   step?: number;
   stepTitle?: string;
@@ -35,13 +38,17 @@ export function ServiceSetupHeader({
   return (
     <header className="pt-2">
       <div className="grid grid-cols-[44px_1fr_44px] items-center">
-        <Link
-          href={href}
-          aria-label={backLabel ?? ui.backToProfile}
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-white"
-        >
-          <ChevronLeftIcon className="h-[22px] w-[22px]" aria-hidden />
-        </Link>
+        {hideBack ? (
+          <span aria-hidden />
+        ) : (
+          <Link
+            href={href}
+            aria-label={backLabel ?? ui.backToProfile}
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-white"
+          >
+            <ChevronLeftIcon className="h-[22px] w-[22px]" aria-hidden />
+          </Link>
+        )}
         <p className="text-center text-[14px] leading-5">
           <span className="font-semibold text-white">
             {stepTitle ?? ui.servicesStep}

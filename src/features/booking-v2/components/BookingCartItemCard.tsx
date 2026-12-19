@@ -4,6 +4,7 @@ import { getBusinessBookV2SetupUrl } from '@/constants/routes';
 import type { PublicBookingFlowLocale } from '@/constants/routes';
 import { publicBookingUi } from '@/libs/i18n/publicBookingUi';
 import Link from 'next/link';
+import { useBookingEmbedPath } from '@/features/website-embed/useBookingEmbedPath';
 import React from 'react';
 import type { BookingV2CartItem } from '../types';
 import { bookingV2ItemDetail } from '../utils/bookingV2ItemDetail';
@@ -23,6 +24,7 @@ export function BookingCartItemCard({
   onRemove: () => void;
 }) {
   const ui = publicBookingUi(bookingFlowLocale).bookingV2;
+  const keepEmbed = useBookingEmbedPath();
   const detail = bookingV2ItemDetail(item);
   const addOnTotal = item.addOns.reduce(
     (sum, addOn) => sum + addOn.priceCents,
@@ -80,11 +82,13 @@ export function BookingCartItemCard({
       </div>
       <div className="grid grid-cols-2 border-t border-[#262626]">
         <Link
-          href={getBusinessBookV2SetupUrl(businessSlug, {
-            serviceId: item.serviceId,
-            lang: bookingFlowLocale,
-            editIndex,
-          })}
+          href={keepEmbed(
+            getBusinessBookV2SetupUrl(businessSlug, {
+              serviceId: item.serviceId,
+              lang: bookingFlowLocale,
+              editIndex,
+            })
+          )}
           className="inline-flex h-12 cursor-pointer items-center justify-center border-r border-[#262626] text-[15px] font-semibold text-white hover:bg-[#202020]"
         >
           {ui.edit}
