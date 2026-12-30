@@ -2,6 +2,12 @@ import { notifyCustomerAppointmentRequestApproved } from '@/features/availabilit
 import type { BookingRow } from '@/features/availability/booking/dashboard/utils/mapBookingRowToDisplay';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/features/appointment-hub/server/resolveAppointmentHubUrl', () => ({
+  resolveAppointmentHubUrl: vi.fn(
+    async () => 'https://myservicelink.app/a/AbCdEfGh1234'
+  ),
+}));
+
 vi.mock('@/features/email', () => ({
   sendAvailabilityBookingCustomerConfirmationEmail: vi.fn(),
 }));
@@ -16,7 +22,10 @@ vi.mock('@/libs/supabase/admin', () => ({
 }));
 
 import { sendAvailabilityBookingCustomerConfirmationEmail } from '@/features/email';
-import { sendAndRecordSms } from '@/features/sms';
+import {
+  buildBookingRequestApprovedSms,
+  sendAndRecordSms,
+} from '@/features/sms';
 
 function booking(overrides: Partial<BookingRow> = {}): BookingRow {
   return {
@@ -94,6 +103,12 @@ describe('notifyCustomerAppointmentRequestApproved', () => {
         customerName: 'Request Check',
         scheduledDate: '2026-12-20',
         startTime: '09:00',
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingRequestApprovedSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       })
     );
     expect(sendAndRecordSms).toHaveBeenCalledWith(

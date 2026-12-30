@@ -4,6 +4,7 @@
  * A missing contact is skipped. Failures never roll back the request.
  */
 
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { sendAvailabilityBookingRequestReceivedEmail } from '@/features/email';
 import {
   buildBookingRequestReceivedSms,
@@ -48,6 +49,10 @@ export async function notifyCustomerAppointmentRequestReceived(params: {
   const businessName = params.businessName.trim() || 'your provider';
   const scheduledDate = params.scheduledDate.trim();
   const startTime = params.startTime.trim();
+  const hubUrl = await resolveAppointmentHubUrl(params.admin, {
+    visitId: bookingId,
+    businessId: params.businessId,
+  });
 
   const sendEmail = async (): Promise<
     AppointmentRequestReceivedNotifyResult['email']
@@ -61,6 +66,7 @@ export async function notifyCustomerAppointmentRequestReceived(params: {
         serviceName: params.serviceName.trim() || 'Appointment',
         scheduledDate,
         startTime,
+        hubUrl,
       });
       if (!mail.sent) {
         console.warn('[booking-request-received] customer email failed', {
@@ -97,6 +103,7 @@ export async function notifyCustomerAppointmentRequestReceived(params: {
         businessName,
         scheduledDate,
         startTime,
+        hubUrl,
       }),
       dedupeKey: `${bookingId}:${APPOINTMENT_REQUEST_RECEIVED_SMS_TYPE}`,
       correlationId: params.correlationId ?? undefined,

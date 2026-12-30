@@ -336,6 +336,10 @@ export const API_ROUTES = {
   PUBLIC_BOOKING_RETURNING_CUSTOMER: '/api/public/bookings/returning-customer',
   /** Public: validate a promo code for booking checkout preview. */
   PUBLIC_PROMO_CODE_VALIDATE: '/api/public/promo-codes/validate',
+  /** Public: submit a ServiceLink review from the appointment hub. */
+  PUBLIC_APPOINTMENT_HUB_REVIEW: '/api/public/appointment-hub/review',
+  /** Public: start Stripe Checkout for an appointment hub deposit. */
+  PUBLIC_APPOINTMENT_HUB_CHECKOUT: '/api/public/appointment-hub/checkout',
   /** Public: subscribed ICS feed for a business (path includes signed token). */
   CALENDAR_FEED: (token: string) => `/api/calendar/feed/${token}`,
   /** Owner session: JSON with `httpsUrl` + `webcalUrl` for the ICS feed. */
@@ -978,6 +982,16 @@ export function getPublicPaymentLinkPath(shortCode: string): string {
   const c = shortCode.trim();
   if (!c) return '/p';
   return ROUTES.PAY_LINK(c);
+}
+
+/**
+ * Customer appointment hub (`/a/{code}`).
+ * One live page per visit: status, payment, and post-job actions.
+ */
+export function getPublicAppointmentHubPath(code: string): string {
+  const c = code.trim();
+  if (!c) return '/a';
+  return `/a/${encodeURIComponent(c)}`;
 }
 
 /** Owner New appointment wizard with membership visit prefill query params. */

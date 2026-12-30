@@ -1,6 +1,12 @@
 import { notifyCustomerAppointmentRequestReceived } from '@/features/availability/services/notifyCustomerAppointmentRequestReceived';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/features/appointment-hub/server/resolveAppointmentHubUrl', () => ({
+  resolveAppointmentHubUrl: vi.fn(
+    async () => 'https://myservicelink.app/a/AbCdEfGh1234'
+  ),
+}));
+
 vi.mock('@/features/email', () => ({
   sendAvailabilityBookingRequestReceivedEmail: vi.fn(),
 }));
@@ -11,7 +17,10 @@ vi.mock('@/features/sms', () => ({
 }));
 
 import { sendAvailabilityBookingRequestReceivedEmail } from '@/features/email';
-import { sendAndRecordSms } from '@/features/sms';
+import {
+  buildBookingRequestReceivedSms,
+  sendAndRecordSms,
+} from '@/features/sms';
 
 const base = {
   admin: {} as never,
@@ -52,6 +61,12 @@ describe('notifyCustomerAppointmentRequestReceived', () => {
         serviceName: 'Wash',
         scheduledDate: '2026-12-20',
         startTime: '09:00',
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingRequestReceivedSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       })
     );
     expect(sendAndRecordSms).toHaveBeenCalledWith(

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBookingConfirmedSms,
+  buildBookingDepositReceivedSms,
+  buildBookingDepositRequiredSms,
   buildBookingRequestApprovedSms,
   buildBookingRequestDeniedSms,
   buildBookingRequestExpiredSms,
@@ -44,6 +46,50 @@ describe('booking SMS templates (ServiceLink)', () => {
       expect(msg).not.toContain('2026-06-15');
       expect(msg).not.toContain('14:30');
     });
+
+    it('asks for a deposit and includes the hub link', () => {
+      const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+      const msg = buildBookingDepositRequiredSms({
+        businessName: 'Black Label Detail',
+        scheduledDate: '2026-06-15',
+        startTime: '14:30',
+        depositCents: 5000,
+        hubUrl,
+      });
+      expectOptOutBlock(
+        msg,
+        `Your appointment with Black Label Detail is pending for Mon, Jun 15 at 2:30 PM. A $50 deposit is requested to confirm: ${hubUrl}`
+      );
+    });
+
+    it('confirms the appointment after the deposit is received', () => {
+      const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+      const msg = buildBookingDepositReceivedSms({
+        businessName: 'Black Label Detail',
+        scheduledDate: '2026-06-15',
+        startTime: '14:30',
+        depositCents: 5000,
+        hubUrl,
+      });
+      expectOptOutBlock(
+        msg,
+        `Your $50 deposit with Black Label Detail is received. Your appointment is confirmed for Mon, Jun 15 at 2:30 PM.\nView your appointment: ${hubUrl}`
+      );
+    });
+
+    it('includes the appointment hub link when one is provided', () => {
+      const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+      const withLink = buildBookingConfirmedSms({
+        businessName: 'Black Label Detail',
+        scheduledDate: '2026-06-15',
+        startTime: '14:30',
+        hubUrl,
+      });
+      expectOptOutBlock(
+        withLink,
+        `Your appointment with Black Label Detail is confirmed for Mon, Jun 15 at 2:30 PM.\nView your appointment: ${hubUrl}`
+      );
+    });
   });
 
   describe('buildBookingRequestReceivedSms', () => {
@@ -59,6 +105,17 @@ describe('booking SMS templates (ServiceLink)', () => {
       );
       expect(msg).not.toContain('2026-06-15');
       expect(msg).not.toContain('14:30');
+    });
+
+    it('includes the appointment hub link when one is provided', () => {
+      const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+      const msg = buildBookingRequestReceivedSms({
+        businessName: 'Black Label Detail',
+        scheduledDate: '2026-06-15',
+        startTime: '14:30',
+        hubUrl,
+      });
+      expect(msg).toContain(`View your appointment: ${hubUrl}`);
     });
   });
 
@@ -104,6 +161,17 @@ describe('booking SMS templates (ServiceLink)', () => {
       );
       expect(msg).not.toContain('2026-06-15');
       expect(msg).not.toContain('14:30');
+    });
+
+    it('includes the appointment hub link when one is provided', () => {
+      const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+      const msg = buildBookingRequestApprovedSms({
+        businessName: 'Black Label Detail',
+        scheduledDate: '2026-06-15',
+        startTime: '14:30',
+        hubUrl,
+      });
+      expect(msg).toContain(`View your appointment: ${hubUrl}`);
     });
   });
 

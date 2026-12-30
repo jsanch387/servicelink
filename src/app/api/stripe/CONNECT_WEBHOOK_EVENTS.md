@@ -19,18 +19,18 @@ All live customer charges are **direct charges** on the connected account (`stri
 
 Select **all** of these on the destination whose URL is `https://myservicelink.app/api/stripe/webhook-connect` (and the same list in test mode).
 
-| Event                           | Required | Why                                                                                                                                          |
-| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checkout.session.completed`    | **Yes**  | Booking checkout, quote deposit or full payment, customer invoice card pay, membership signup, maintenance card enroll, create-payment links |
-| `checkout.session.expired`      | **Yes**  | Create-payment links: mark `payment_requests` expired after 24h                                                                              |
-| `payment_intent.succeeded`      | **Yes**  | Create-payment Tap to Pay → `payment_requests` paid                                                                                          |
-| `payment_intent.canceled`       | **Yes**  | Create-payment Tap to Pay → canceled                                                                                                         |
-| `payment_intent.payment_failed` | **Yes**  | Create-payment Tap to Pay → failed                                                                                                           |
-| `charge.updated`                | **Yes**  | Booking Tap to Pay: store `session_stripe_fee_cents` once the balance-transaction fee exists                                                 |
-| `invoice.paid`                  | **Yes**  | Membership renewal: ledger + customer receipt. First Checkout invoice is skipped for the receipt (`subscription_create`)                     |
-| `invoice.payment_failed`        | **Yes**  | Membership dunning email + `last_payment_failed_at`                                                                                          |
-| `customer.subscription.updated` | **Yes**  | Membership period sync + next-visit email/SMS + owner nudge                                                                                  |
-| `customer.subscription.deleted` | **Yes**  | Membership ended → cancel email + status                                                                                                     |
+| Event                           | Required | Why                                                                                                                                                                   |
+| ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`    | **Yes**  | Booking checkout, quote deposit or full payment, customer invoice card pay, appointment hub deposit, membership signup, maintenance card enroll, create-payment links |
+| `checkout.session.expired`      | **Yes**  | Create-payment links: mark `payment_requests` expired after 24h                                                                                                       |
+| `payment_intent.succeeded`      | **Yes**  | Create-payment Tap to Pay → `payment_requests` paid                                                                                                                   |
+| `payment_intent.canceled`       | **Yes**  | Create-payment Tap to Pay → canceled                                                                                                                                  |
+| `payment_intent.payment_failed` | **Yes**  | Create-payment Tap to Pay → failed                                                                                                                                    |
+| `charge.updated`                | **Yes**  | Booking Tap to Pay: store `session_stripe_fee_cents` once the balance-transaction fee exists                                                                          |
+| `invoice.paid`                  | **Yes**  | Membership renewal: ledger + customer receipt. First Checkout invoice is skipped for the receipt (`subscription_create`)                                              |
+| `invoice.payment_failed`        | **Yes**  | Membership dunning email + `last_payment_failed_at`                                                                                                                   |
+| `customer.subscription.updated` | **Yes**  | Membership period sync + next-visit email/SMS + owner nudge                                                                                                           |
+| `customer.subscription.deleted` | **Yes**  | Membership ended → cancel email + status                                                                                                                              |
 
 If any required event is missing, Stripe still charges the card and our app stays silent (same failure mode as the weekly membership renewal).
 
@@ -47,6 +47,14 @@ Handler is one route. It branches on `event.type`, then on Stripe `metadata.kind
 - **Needs:** `checkout.session.completed`
 - Creates the `bookings` row only after this event (plus emails / SMS)
 - Docs: `src/features/payments/docs/BOOKING_CHECKOUT_FLOW.md`
+
+### Appointment hub deposit
+
+- Create: `POST /api/public/appointment-hub/checkout` from `/a/{code}` → Checkout `mode: payment` on Connect
+- Metadata: `kind = appointment_hub_deposit`
+- **Needs:** `checkout.session.completed`
+- **Needs:** `checkout.session.async_payment_succeeded` for delayed methods
+- Updates the existing `booking_payments` row. Does not create a booking. Amount must match the deposit still due. `/a/{code}?session_id=` also confirms on return if the webhook is late.
 
 ### Customer invoice (card)
 
@@ -126,11 +134,11 @@ Handler is one route. It branches on `event.type`, then on Stripe `metadata.kind
 
 Safe to leave on. The handler returns 200 and does nothing.
 
-| Event                                      | Notes                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `checkout.session.async_payment_succeeded` | For delayed methods (ACH, etc.). We do not fulfill on this event. Card Checkout does not need it |
-| `checkout.session.async_payment_failed`    | Same. Unused                                                                                     |
-| `account.updated`                          | Planned for `payment_accounts` drift; onboarding still uses return-URL sync                      |
+| Event                                      | Notes                                                                                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `checkout.session.async_payment_succeeded` | For delayed methods (ACH, etc.). Appointment hub deposits fulfill on this event. Other Card Checkout products do not need it |
+| `checkout.session.async_payment_failed`    | Same. Unused                                                                                                                 |
+| `account.updated`                          | Planned for `payment_accounts` drift; onboarding still uses return-URL sync                                                  |
 
 ---
 

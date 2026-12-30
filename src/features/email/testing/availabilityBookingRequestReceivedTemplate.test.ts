@@ -32,4 +32,19 @@ describe('appointment request received email', () => {
     expect(html).toContain('let you know once it&#039;s confirmed');
     expect(html).not.toContain('approves it');
   });
+
+  it('adds a view appointment link when the hub URL is present', () => {
+    const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+    const text = buildAvailabilityBookingRequestReceivedPlainText({
+      ...payload,
+      hubUrl,
+    });
+    const html = buildAvailabilityBookingRequestReceivedHtml({
+      ...payload,
+      hubUrl,
+    });
+    expect(text).toContain(`View your appointment: ${hubUrl}`);
+    expect(html).toContain(`href="${hubUrl}"`);
+    expect(html).toContain('View appointment');
+  });
 });

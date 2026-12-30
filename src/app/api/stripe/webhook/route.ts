@@ -55,6 +55,7 @@ import {
   sendAvailabilityBookingCustomerConfirmationEmail,
   type AvailabilityBookingNotificationPayload,
 } from '@/features/email';
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { buildBookingConfirmedSms, sendAndRecordSms } from '@/features/sms';
 import { buildAvailabilityBookingEmailServiceLocation } from '@/features/email/availability-booking-notification/buildAvailabilityBookingEmailServiceLocation';
 import { buildStripeCheckoutPaymentSummary } from '@/features/email/availability-booking-notification/buildAvailabilityBookingPaymentSummary';
@@ -77,6 +78,7 @@ import { subscriptionCurrentPeriodEndUnix } from '@/features/pricing/server/stri
 import { syncProfileFromSubscriptionUpdated } from '@/features/pricing/server/syncProfileFromSubscriptionUpdated';
 import { applyPlatformProCheckoutSessionCompleted } from '@/features/pricing/server/applyPlatformProCheckoutSessionCompleted';
 import { subscriptionIsScheduledCancelWithoutRenewal } from '@/features/pricing/utils/subscriptionScheduledCancel';
+import { applyAppointmentHubDepositCheckoutCompleted } from '@/features/appointment-hub/server/applyAppointmentHubDepositCheckoutCompleted';
 import { applyCustomerInvoiceCheckoutCompleted } from '@/features/invoices/server/applyCustomerInvoiceCheckoutCompleted';
 import { applyWalkUpPaymentCheckoutCompleted } from '@/features/payments/walk-up/applyWalkUpPaymentCheckoutCompleted';
 import { applyWalkUpPaymentCheckoutExpired } from '@/features/payments/walk-up/applyWalkUpPaymentCheckoutExpired';
@@ -886,6 +888,11 @@ export async function POST(request: NextRequest) {
         serviceLocation: emailServiceLocation,
         customerNotes: bookingPayload.customer.notes?.trim() || undefined,
       };
+      const hubUrl = await resolveAppointmentHubUrl(supabase, {
+        visitId: createdBooking.visitId || createdBooking.id,
+        businessId: bookingPayload.businessId,
+      });
+      if (hubUrl) availabilityEmailPayload.hubUrl = hubUrl;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('booking_payments').insert({
         booking_id: createdBooking.id,
@@ -1010,6 +1017,8 @@ export async function POST(request: NextRequest) {
                 businessName: bookingCheckoutNotifyContext.businessDisplayName,
                 scheduledDate: bookingCheckoutNotifyContext.scheduledDate,
                 startTime: bookingCheckoutNotifyContext.startTime,
+                hubUrl:
+                  bookingCheckoutNotifyContext.availabilityEmailPayload.hubUrl,
               }),
               dedupeKey: `${bookingCheckoutNotifyContext.bookingId}:booking_confirmation`,
               correlationId: bookingCheckoutNotifyContext.eventId,
@@ -1198,6 +1207,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
 
+    if (session.metadata?.kind === 'appointment_hub_deposit') {
+      await applyAppointmentHubDepositCheckoutCompleted(supabase, {
+        eventId: event.id,
+        session,
+      });
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
+
     if (session.metadata?.kind === 'walkup_payment_link') {
       await applyWalkUpPaymentCheckoutCompleted(supabase, {
         event,
@@ -1238,6 +1255,36 @@ export async function POST(request: NextRequest) {
     // `after()` so the stamp and welcome email are not dropped when this 200 returns.
     // Idempotency is already recorded, so Stripe will not replay a dropped call.
     scheduleProFirstPaidSideEffects(supabase, event.id, { userId });
+  }
+
+  if (event.type === 'checkout.session.async_payment_succeeded') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase as any).from('stripe_webhook_events').insert({
+        event_id: event.id,
+        event_type: event.type,
+        processed_at: new Date().toISOString(),
+      });
+    } catch (insertError: unknown) {
+      const code = (insertError as { code?: string })?.code;
+      if (code === '23505') {
+        return NextResponse.json({ received: true }, { status: 200 });
+      }
+      console.error('Stripe webhook idempotency insert error:', insertError);
+      return NextResponse.json(
+        { error: 'Idempotency check failed' },
+        { status: 500 }
+      );
+    }
+
+    const asyncSession = event.data.object as Stripe.Checkout.Session;
+    if (asyncSession.metadata?.kind === 'appointment_hub_deposit') {
+      await applyAppointmentHubDepositCheckoutCompleted(supabase, {
+        eventId: event.id,
+        session: asyncSession,
+      });
+    }
+    return NextResponse.json({ received: true }, { status: 200 });
   }
 
   if (event.type === 'checkout.session.expired') {

@@ -80,6 +80,11 @@ export interface AvailabilityBookingNotificationPayload {
   createdByOwner?: boolean;
   /** Public customer asked for a time the business still has to approve. */
   appointmentRequest?: boolean;
+  /** Customer appointment hub URL. Shown only on the customer confirmation email. */
+  hubUrl?: string | null;
+  /** Owner created this visit and a deposit is required to hold the time. */
+  depositRequired?: boolean;
+  depositAmountCents?: number;
 }
 
 /** One job line in a multi-job visit confirmation email. */

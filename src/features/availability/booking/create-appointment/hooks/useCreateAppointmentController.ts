@@ -118,6 +118,8 @@ export interface UseCreateAppointmentControllerOptions {
   membershipVisit?: MembershipVisitPrefill | null;
   /** Prefill from a customer profile's New booking. */
   customerPrefill?: CustomerBookingPrefill | null;
+  /** Review toggle: persist a shop deposit on Confirm. */
+  requireDeposit?: boolean;
 }
 
 export function useCreateAppointmentController(
@@ -132,6 +134,7 @@ export function useCreateAppointmentController(
     stubAfterVehicle = false,
     membershipVisit = null,
     customerPrefill = null,
+    requireDeposit = false,
   } = options;
 
   const reactId = useId();
@@ -244,6 +247,7 @@ export function useCreateAppointmentController(
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(
     null
   );
+  const [confirmedHubUrl, setConfirmedHubUrl] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const jobIndex = committedJobs.length;
@@ -553,6 +557,7 @@ export function useCreateAppointmentController(
         visit,
         jobs,
         membershipId,
+        requireDeposit: requireDeposit && !membershipId,
       });
       const res = await fetch('/api/public/bookings', {
         method: 'POST',
@@ -562,7 +567,7 @@ export function useCreateAppointmentController(
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         error?: string;
-        data?: { id?: string };
+        data?: { id?: string; hubUrl?: string | null };
       } | null;
 
       await waitMinDisplay();
@@ -579,6 +584,11 @@ export function useCreateAppointmentController(
       setConfirmedBookingId(
         typeof json.data?.id === 'string' ? json.data.id : null
       );
+      setConfirmedHubUrl(
+        typeof json.data?.hubUrl === 'string' && json.data.hubUrl.trim()
+          ? json.data.hubUrl.trim()
+          : null
+      );
       setAppointmentConfirmed(true);
     } catch {
       await waitMinDisplay();
@@ -594,6 +604,7 @@ export function useCreateAppointmentController(
     businessId,
     businessSlug,
     membershipId,
+    requireDeposit,
   ]);
 
   const goContinue = useCallback(() => {
@@ -820,6 +831,7 @@ export function useCreateAppointmentController(
     canContinue,
     appointmentConfirmed,
     confirmedBookingId,
+    confirmedHubUrl,
     membershipId,
     isSubmitting,
     submitError,

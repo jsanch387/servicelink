@@ -6,6 +6,7 @@
 
 import { parseStoredBookingJobDetails } from '@/features/availability/booking/utils/parseStoredBookingJobDetails';
 import { wallClockHHmm } from '@/features/availability/booking/utils/wallClockHHmm';
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { sendAvailabilityBookingCustomerConfirmationEmail } from '@/features/email';
 import type { AvailabilityBookingNotificationPayload } from '@/features/email/availability-booking-notification/types';
 import { buildAvailabilityBookingEmailServiceLocation } from '@/features/email/availability-booking-notification/buildAvailabilityBookingEmailServiceLocation';
@@ -131,7 +132,18 @@ export async function notifyCustomerAppointmentRequestApproved(
   } | null;
   const businessName =
     biz?.business_name?.trim() || biz?.business_slug?.trim() || 'your provider';
-  const payload = confirmationPayload(booking, startTime);
+  const visitId =
+    typeof booking.visit_id === 'string' && booking.visit_id.trim()
+      ? booking.visit_id.trim()
+      : bookingId;
+  const hubUrl = await resolveAppointmentHubUrl(supabase, {
+    visitId,
+    businessId,
+  });
+  const payload = {
+    ...confirmationPayload(booking, startTime),
+    hubUrl,
+  };
 
   const sendEmail = async (): Promise<
     AppointmentRequestApprovedNotifyResult['email']
@@ -192,6 +204,7 @@ export async function notifyCustomerAppointmentRequestApproved(
         businessName,
         scheduledDate,
         startTime,
+        hubUrl,
       }),
       dedupeKey: `${bookingId}:${APPOINTMENT_REQUEST_APPROVED_SMS_TYPE}`,
     });

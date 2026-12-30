@@ -500,10 +500,17 @@ export function buildAvailabilityBookingEmailHtml(
     addSection
   );
 
+  const customerHubUrl = payload.hubUrl?.trim() || '';
   const ctaHtml =
     options.audience === 'owner'
       ? serviceLinkEmailCta(options.dashboardBookingsUrl, 'View in dashboard')
-      : '';
+      : customerHubUrl
+        ? serviceLinkEmailCta(
+            customerHubUrl,
+            payload.depositRequired ? 'Pay deposit' : 'View appointment',
+            payload.depositRequired ? { fullWidth: true } : undefined
+          )
+        : '';
 
   const sectionsHtml = [...sectionHtmlParts, paymentFootnote, ctaHtml]
     .filter(Boolean)
@@ -521,7 +528,15 @@ export function buildAvailabilityBookingEmailHtml(
         : createdByOwner
           ? 'Appointment created'
           : 'New appointment'
-      : 'Your appointment is confirmed';
+      : payload.depositRequired
+        ? 'Deposit requested to confirm'
+        : 'Your appointment is confirmed';
+
+  const depositAmountLabel =
+    typeof payload.depositAmountCents === 'number' &&
+    payload.depositAmountCents > 0
+      ? formatPriceCents(payload.depositAmountCents)
+      : null;
 
   const subtitle =
     options.audience === 'owner'
@@ -532,9 +547,13 @@ export function buildAvailabilityBookingEmailHtml(
             ? `${jobCount} jobs`
             : `You scheduled this appointment for ${payload.customerName}. Here are the details:`
           : 'You have a new appointment. Here are the details:'
-      : isMultiJob
-        ? `${options.businessName} · ${jobCount} jobs`
-        : `Here are the details for your visit with ${options.businessName}:`;
+      : payload.depositRequired
+        ? depositAmountLabel
+          ? `A ${depositAmountLabel} deposit is requested to confirm.`
+          : 'A deposit is requested to confirm.'
+        : isMultiJob
+          ? `${options.businessName} · ${jobCount} jobs`
+          : `Here are the details for your visit with ${options.businessName}:`;
 
   const footerHtml =
     options.audience === 'owner'
@@ -568,7 +587,11 @@ export function getAvailabilityBookingNotificationSubject(
 }
 
 export function getAvailabilityBookingCustomerSubject(
-  businessName: string
+  businessName: string,
+  options?: { depositRequired?: boolean }
 ): string {
+  if (options?.depositRequired) {
+    return 'A deposit is required';
+  }
   return `Your appointment with ${businessName}`;
 }

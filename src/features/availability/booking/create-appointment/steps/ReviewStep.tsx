@@ -1,7 +1,10 @@
 'use client';
 
 import { GlassCard, nativeCheckboxSmClassName } from '@/components/shared';
-import { quotePublicBookingSalesTax } from '@/features/availability/booking/utils/publicBookingSalesTax';
+import {
+  depositDueNowCents,
+  quotePublicBookingSalesTax,
+} from '@/features/availability/booking/utils/publicBookingSalesTax';
 import { formatDurationMinutes } from '@/features/availability/booking/utils/formatDuration';
 import { formatSalesTaxRateLabel } from '@/features/payments/utils/salesTaxRate';
 import type { PublicActiveSale } from '@/features/marketing/types/publicActiveSale';
@@ -10,6 +13,8 @@ import { formatPublicSaleDiscountLabel } from '@/features/marketing/utils/format
 import { formatUsPhoneDigits } from '@/lib/formatUsPhone';
 import React, { useId, useMemo } from 'react';
 import { AddAnotherJobCard } from '../components/AddAnotherJobCard';
+import { OwnerDepositReviewCard } from '../components/OwnerDepositReviewCard';
+import type { OwnerCreateDepositLockReason } from '@/features/availability/booking/utils/ownerCreateDepositAvailability';
 import type {
   CreateAppointmentAddress,
   CreateAppointmentCustomer,
@@ -77,6 +82,11 @@ export interface ReviewStepProps {
   /** Business sales tax, applied once on the visit after the sale. */
   salesTaxEnabled?: boolean;
   salesTaxRateBps?: number;
+  depositType?: 'fixed' | 'percent';
+  depositValue?: number;
+  depositLockedReason?: OwnerCreateDepositLockReason | null;
+  requireDeposit?: boolean;
+  onRequireDepositChange?: (require: boolean) => void;
 }
 
 export function ReviewStep({
@@ -96,6 +106,11 @@ export function ReviewStep({
   membershipCovered = false,
   salesTaxEnabled = false,
   salesTaxRateBps = 0,
+  depositType = 'percent',
+  depositValue = 0,
+  depositLockedReason = null,
+  requireDeposit = false,
+  onRequireDepositChange,
 }: ReviewStepProps) {
   const visitSubtotalCents = useMemo(
     () => jobs.reduce((s, j) => s + jobLineTotalCents(j), 0),
@@ -135,6 +150,28 @@ export function ReviewStep({
   );
   const visitTotalCents = salesTax.totalCents;
   const taxRateLabel = formatSalesTaxRateLabel(salesTax.rateBps);
+  const depositCents =
+    !membershipCovered && depositValue > 0 && visitTotalCents > 0
+      ? depositDueNowCents({
+          depositsEnabled: true,
+          depositType,
+          depositValue,
+          totalCents: visitTotalCents,
+        })
+      : 0;
+  const showDepositToggle =
+    Boolean(onRequireDepositChange) &&
+    !membershipCovered &&
+    visitTotalCents > 0;
+  const depositLocked = depositLockedReason != null;
+  const depositOn = showDepositToggle && requireDeposit && !depositLocked;
+  const depositAmountLabel = formatCatalogPriceCents(depositCents);
+  const depositHint =
+    depositCents > 0
+      ? depositType === 'percent'
+        ? `${depositValue}% · ${depositAmountLabel} due to hold this appointment.`
+        : `${depositAmountLabel} due to hold this appointment.`
+      : 'Hold this appointment with a deposit.';
 
   const saleDiscountLabel = activeSale
     ? formatPublicSaleDiscountLabel(
@@ -177,18 +214,13 @@ export function ReviewStep({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <div>
-                  <p className="font-medium leading-snug text-white [overflow-wrap:anywhere]">
-                    {job.serviceName}
-                  </p>
-                  {job.pricingOption?.label ? (
-                    <p className="mt-0 text-xs leading-snug text-zinc-500">
-                      {job.pricingOption.label}
-                    </p>
-                  ) : null}
-                </div>
+                <p className="font-medium leading-snug text-white [overflow-wrap:anywhere]">
+                  {job.serviceName}
+                </p>
                 {vehicleLine ? (
-                  <p className="mt-2 text-sm text-zinc-400">{vehicleLine}</p>
+                  <p className="mt-1 text-xs leading-snug text-zinc-400">
+                    {vehicleLine}
+                  </p>
                 ) : null}
               </div>
               <p className="shrink-0 tabular-nums text-zinc-300">
@@ -227,16 +259,16 @@ export function ReviewStep({
           showBlur
           className="w-full"
         >
-          <div className="space-y-2">
+          <div className="space-y-2 text-sm">
             {saleApplied ? (
               <>
-                <div className="flex items-center justify-between gap-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-zinc-400">Subtotal</span>
                   <span className="tabular-nums text-zinc-300">
                     {formatCatalogPriceCents(visitSubtotalCents)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-zinc-400">
                     {saleDiscountLabel ? `Sale · ${saleDiscountLabel}` : 'Sale'}
                   </span>
@@ -247,7 +279,7 @@ export function ReviewStep({
               </>
             ) : null}
             {salesTax.taxCents > 0 ? (
-              <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-zinc-400">
                   {taxRateLabel ? `Tax (${taxRateLabel})` : 'Tax'}
                 </span>
@@ -256,19 +288,34 @@ export function ReviewStep({
                 </span>
               </div>
             ) : null}
-            {saleApplied || salesTax.taxCents > 0 ? (
-              <div className="h-px bg-white/10" aria-hidden />
-            ) : null}
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-white">
+              <span className="font-medium text-white">
                 {jobs.length > 1 ? 'Visit total' : 'Total'}
-              </p>
-              <p className="text-lg font-semibold tabular-nums text-white">
+              </span>
+              <span className="font-medium tabular-nums text-white">
                 {membershipCovered && visitTotalCents === 0
                   ? 'Membership'
                   : formatCatalogPriceCents(visitTotalCents)}
-              </p>
+              </span>
             </div>
+            {depositOn ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-zinc-400">Deposit due</span>
+                  <span className="tabular-nums text-zinc-300">
+                    {depositAmountLabel}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-zinc-400">Due at visit</span>
+                  <span className="tabular-nums text-zinc-300">
+                    {formatCatalogPriceCents(
+                      Math.max(0, visitTotalCents - depositCents)
+                    )}
+                  </span>
+                </div>
+              </>
+            ) : null}
           </div>
         </GlassCard>
 
@@ -295,6 +342,15 @@ export function ReviewStep({
               </p>
             ) : null}
           </div>
+        ) : null}
+
+        {showDepositToggle ? (
+          <OwnerDepositReviewCard
+            hint={depositHint}
+            checked={requireDeposit}
+            lockedReason={depositLockedReason}
+            onCheckedChange={next => onRequireDepositChange?.(next)}
+          />
         ) : null}
       </div>
 

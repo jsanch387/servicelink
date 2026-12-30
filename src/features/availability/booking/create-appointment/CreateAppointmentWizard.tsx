@@ -2,11 +2,12 @@
 
 import { ROUTES } from '@/constants/routes';
 import type { PublicBookingServiceLocation } from '@/features/business-profile/utils/publicServiceLocation';
+import type { OwnerCreateDepositLockReason } from '@/features/availability/booking/utils/ownerCreateDepositAvailability';
 import type { PublicActiveSale } from '@/features/marketing/types/publicActiveSale';
 import type { QuoteCatalogService } from '@/features/quotes/server/loadQuoteServiceCatalog';
 import type { ServiceCategoryRow } from '@/features/services/categories/types/serviceCategories';
 import { useRouter } from 'next/navigation';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CREATE_APPOINTMENT_MAX_JOBS,
   CREATE_APPOINTMENT_STEP,
@@ -48,6 +49,10 @@ export interface CreateAppointmentWizardProps {
   /** Business sales tax. Off leaves every total unchanged. */
   salesTaxEnabled?: boolean;
   salesTaxRateBps?: number;
+  /** Shop deposit amount from payment settings. */
+  depositType?: 'fixed' | 'percent';
+  depositValue?: number;
+  depositLockedReason?: OwnerCreateDepositLockReason | null;
 }
 
 export function CreateAppointmentWizard({
@@ -63,8 +68,13 @@ export function CreateAppointmentWizard({
   customerPrefill = null,
   salesTaxEnabled = false,
   salesTaxRateBps = 0,
+  depositType = 'percent',
+  depositValue = 0,
+  depositLockedReason = null,
 }: CreateAppointmentWizardProps) {
   const router = useRouter();
+  const [requireDeposit, setRequireDeposit] = useState(false);
+  const depositAvailable = depositLockedReason == null;
   const ctrl = useCreateAppointmentController({
     businessId,
     businessSlug: businessSlug?.trim() || '',
@@ -73,6 +83,7 @@ export function CreateAppointmentWizard({
     serviceLocation,
     membershipVisit,
     customerPrefill,
+    requireDeposit: requireDeposit && depositAvailable,
   });
   const {
     step,
@@ -81,6 +92,7 @@ export function CreateAppointmentWizard({
     progress,
     canContinue,
     appointmentConfirmed,
+    confirmedHubUrl,
     membershipId,
     isSubmitting,
     submitError,
@@ -177,7 +189,13 @@ export function CreateAppointmentWizard({
       <div className="min-h-screen py-8 sm:py-10">
         <CreateAppointmentHeader compact {...headerBackProps} />
         <div className="mx-auto w-full max-w-xl px-4">
-          <CreateAppointmentSuccessState membershipId={membershipId} />
+          <CreateAppointmentSuccessState
+            membershipId={membershipId}
+            depositRequired={
+              requireDeposit && depositAvailable && !membershipId
+            }
+            hubUrl={confirmedHubUrl}
+          />
         </div>
       </div>
     );
@@ -295,6 +313,11 @@ export function CreateAppointmentWizard({
         membershipCovered={Boolean(membershipId)}
         salesTaxEnabled={salesTaxEnabled}
         salesTaxRateBps={salesTaxRateBps}
+        depositType={depositType}
+        depositValue={depositValue}
+        depositLockedReason={depositLockedReason}
+        requireDeposit={requireDeposit && depositAvailable}
+        onRequireDepositChange={setRequireDeposit}
       />
     );
   }

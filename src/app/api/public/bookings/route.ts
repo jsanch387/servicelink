@@ -63,6 +63,7 @@ import {
   isSlotAllowedByLeadTime,
   resolvePublicBookingLeadTimeZone,
 } from '@/features/availability/utils/minimumNotice';
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { notifyCustomerAppointmentRequestReceived } from '@/features/availability/services/notifyCustomerAppointmentRequestReceived';
 import { notifyOwnerForAvailabilityBookingCreated } from '@/features/availability/services/notifyOwnerForAvailabilityBookingCreated';
 import { loadCustomerSmsOptIn } from '@/features/customer-management/server/loadCustomerSmsOptIn';
@@ -94,17 +95,23 @@ import {
   sendAvailabilityBookingCustomerConfirmationEmail,
   type AvailabilityBookingEmailJob,
   type AvailabilityBookingNotificationPayload,
+  type AvailabilityBookingPaymentSummary,
 } from '@/features/email';
-import { buildBookingConfirmedSms, sendAndRecordSms } from '@/features/sms';
+import {
+  buildBookingConfirmedSms,
+  buildBookingDepositRequiredSms,
+  sendAndRecordSms,
+} from '@/features/sms';
 import { resolveBookingDiscountSnapshot } from '@/features/marketing/server/resolveBookingDiscountSnapshot';
 import type { BookingDiscountSnapshot } from '@/features/marketing/server/bookingDiscountSnapshot';
 import { promoDiscountResolveErrorMessage } from '@/features/marketing/utils/promoDiscountResolveErrorMessage';
 import { normalizeEnteredPromoCode } from '@/features/marketing/server/resolveBookingPromoDiscountSnapshot';
-import { paymentSettingsOf } from '@/features/payments/server/paymentSettingsQuery';
+import { prepareOwnerCreateDeposit } from '@/features/availability/booking/server/prepareOwnerCreateDeposit';
 import {
   quotePublicBookingSalesTax,
   salesTaxEmailLine,
 } from '@/features/availability/booking/utils/publicBookingSalesTax';
+import { paymentSettingsOf } from '@/features/payments/server/paymentSettingsQuery';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
 import { businessHasAnyBooking } from '@/features/onboarding-v3/server/businessHasTestBooking';
 import { OWNER_TEST_BOOKING_COOKIE } from '@/features/onboarding-v3/ownerTestBooking';
@@ -132,6 +139,47 @@ function publicBookingStoredTax(args: {
         ? args.paySettings.tax_rate_bps
         : 0,
   });
+}
+
+function ownerDepositPaymentSummary(input: {
+  depositCents: number;
+  totalCents: number;
+  currency: string;
+}): AvailabilityBookingPaymentSummary {
+  const currency = /^[a-z]{3}$/.test(input.currency.trim().toLowerCase())
+    ? input.currency.trim().toLowerCase()
+    : 'usd';
+  const fmt = (cents: number) =>
+    new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency.toUpperCase(),
+    }).format(Math.max(0, cents) / 100);
+  return {
+    title: 'Payment',
+    rows: [
+      { label: 'Deposit due', value: fmt(input.depositCents) },
+      {
+        label: 'Due at visit',
+        value: fmt(Math.max(0, input.totalCents - input.depositCents)),
+      },
+    ],
+    note: 'Pay the deposit to hold this appointment.',
+  };
+}
+
+function ownerDepositInsert(
+  deposit: {
+    depositType: 'fixed' | 'percent';
+    depositValue: number;
+    depositCents: number;
+  } | null
+) {
+  if (!deposit) return null;
+  return {
+    depositType: deposit.depositType,
+    depositValue: deposit.depositValue,
+    requiredOnlineAmountCents: deposit.depositCents,
+  };
 }
 
 function publicBookingJson(
@@ -690,7 +738,7 @@ export async function POST(request: NextRequest) {
     const { data: paymentSettingsRow, error: paymentSettingsError } =
       await paymentSettingsOf(supabase)
         .select(
-          'payments_enabled, checkout_mode, currency, tax_enabled, tax_rate_bps'
+          'payments_enabled, checkout_mode, currency, tax_enabled, tax_rate_bps, deposit_type, deposit_value, deposits_enabled'
         )
         .eq('business_id', businessId)
         .maybeSingle();
@@ -707,7 +755,16 @@ export async function POST(request: NextRequest) {
       currency?: string | null;
       tax_enabled?: boolean;
       tax_rate_bps?: number | null;
+      deposit_type?: string | null;
+      deposit_value?: number | null;
+      deposits_enabled?: boolean | null;
     } | null;
+    const ownerDepositType =
+      paySettings?.deposit_type === 'fixed' ? 'fixed' : 'percent';
+    const ownerDepositValueRaw = Number(paySettings?.deposit_value);
+    const ownerDepositValue = Number.isFinite(ownerDepositValueRaw)
+      ? Math.max(0, Math.round(ownerDepositValueRaw))
+      : 0;
 
     const rawClientPm = body.paymentMethodSelected;
     const clientPaymentMethod =
@@ -842,6 +899,34 @@ export async function POST(request: NextRequest) {
         : (websiteReferral ??
           bookingReferralSourceForBusiness(request, businessSlug));
 
+      const visitTotalAfterDiscount = discountSnapshot
+        ? Math.max(0, visitGross - discountSnapshot.discountCents)
+        : visitGross;
+      const visitTax = publicBookingStoredTax({
+        membershipCovered: paymentMethodForInsert === 'membership',
+        paySettings,
+        priceAfterDiscountCents: visitTotalAfterDiscount,
+      });
+      const ownerDepositPrepared = await prepareOwnerCreateDeposit(supabase, {
+        ownerManualBooking,
+        requireDeposit: body.requireDeposit === true,
+        membershipCovered: paymentMethodForInsert === 'membership',
+        businessId,
+        paymentsEnabled: paySettings?.payments_enabled === true,
+        depositsEnabled: paySettings?.deposits_enabled === true,
+        depositType: ownerDepositType,
+        depositValue: ownerDepositValue,
+        totalCents: visitTax.totalCents,
+      });
+      if (!ownerDepositPrepared.ok) {
+        return publicBookingJson(
+          requestId,
+          { success: false, error: ownerDepositPrepared.error },
+          400
+        );
+      }
+      const ownerDeposit = ownerDepositPrepared.deposit;
+
       let result: { id: string; customerId: string; visitId: string };
       try {
         result = await createBooking(supabase, {
@@ -888,14 +973,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const visitTotalAfterDiscount = discountSnapshot
-        ? Math.max(0, visitGross - discountSnapshot.discountCents)
-        : visitGross;
-      const visitTax = publicBookingStoredTax({
-        membershipCovered: paymentMethodForInsert === 'membership',
-        paySettings,
-        priceAfterDiscountCents: visitTotalAfterDiscount,
-      });
       try {
         await insertBookingPaymentsRowForNoCheckoutPublicBooking(supabase, {
           bookingId: result.id,
@@ -907,6 +984,7 @@ export async function POST(request: NextRequest) {
           paymentsEnabled: paySettings?.payments_enabled === true,
           checkoutMode: paySettings?.checkout_mode ?? null,
           clientPaymentMethod: paymentMethodForInsert,
+          ownerDeposit: ownerDepositInsert(ownerDeposit),
         });
       } catch (payErr) {
         logBookingTransaction(requestId, 'error', 'payments_failed', {
@@ -950,15 +1028,21 @@ export async function POST(request: NextRequest) {
       }));
 
       const hasPriceLineItems = visitGross > 0;
-      const paymentSummary = buildPublicBookingNoCheckoutPaymentSummary({
-        paymentsEnabled: paySettings?.payments_enabled === true,
-        checkoutMode: paySettings?.checkout_mode,
-        clientPaymentMethod,
-        currency: paySettings?.currency?.trim() || 'usd',
-        totalPriceCents:
-          visitTax.taxCents > 0 ? visitTax.totalCents : visitGross,
-        hasPriceLineItems,
-      });
+      const paymentSummary = ownerDeposit
+        ? ownerDepositPaymentSummary({
+            depositCents: ownerDeposit.depositCents,
+            totalCents: visitTax.totalCents,
+            currency: paySettings?.currency?.trim() || 'usd',
+          })
+        : buildPublicBookingNoCheckoutPaymentSummary({
+            paymentsEnabled: paySettings?.payments_enabled === true,
+            checkoutMode: paySettings?.checkout_mode,
+            clientPaymentMethod,
+            currency: paySettings?.currency?.trim() || 'usd',
+            totalPriceCents:
+              visitTax.taxCents > 0 ? visitTax.totalCents : visitGross,
+            hasPriceLineItems,
+          });
 
       const serviceSummaryLine =
         jobCount > 1 ? `${jobCount} jobs` : serviceNameSummary;
@@ -994,7 +1078,18 @@ export async function POST(request: NextRequest) {
         customerNotes: sanitizedCustomer.notes?.trim() || undefined,
         createdByOwner: ownerManualBooking || undefined,
         ...(appointmentRequest ? { appointmentRequest: true } : {}),
+        ...(ownerDeposit
+          ? {
+              depositRequired: true,
+              depositAmountCents: ownerDeposit.depositCents,
+            }
+          : {}),
       };
+      const hubUrl = await resolveAppointmentHubUrl(supabase, {
+        visitId: result.visitId,
+        businessId,
+      });
+      if (hubUrl) availabilityEmailPayload.hubUrl = hubUrl;
 
       await notifyOwnerForAvailabilityBookingCreated(supabase, {
         correlationId: requestId,
@@ -1060,14 +1155,27 @@ export async function POST(request: NextRequest) {
           businessId,
           bookingId: result.id,
           customerId: result.customerId,
-          type: 'booking_confirmation',
+          type: ownerDeposit
+            ? 'booking_deposit_required'
+            : 'booking_confirmation',
           to: sanitizedCustomer.phone,
-          message: buildBookingConfirmedSms({
-            businessName: businessDisplayName,
-            scheduledDate: body.scheduledDate,
-            startTime: body.startTime.trim(),
-          }),
-          dedupeKey: `${result.id}:booking_confirmation`,
+          message: ownerDeposit
+            ? buildBookingDepositRequiredSms({
+                businessName: businessDisplayName,
+                scheduledDate: body.scheduledDate,
+                startTime: body.startTime.trim(),
+                depositCents: ownerDeposit.depositCents,
+                hubUrl,
+              })
+            : buildBookingConfirmedSms({
+                businessName: businessDisplayName,
+                scheduledDate: body.scheduledDate,
+                startTime: body.startTime.trim(),
+                hubUrl,
+              }),
+          dedupeKey: ownerDeposit
+            ? `${result.id}:booking_deposit_required`
+            : `${result.id}:booking_confirmation`,
           correlationId: requestId,
         });
         customerSmsOutcome = smsResult.sent ? 'sent' : 'failed';
@@ -1115,6 +1223,7 @@ export async function POST(request: NextRequest) {
             id: result.id,
             visitId: result.visitId,
             jobCount,
+            hubUrl,
           },
         },
         201,
@@ -1183,6 +1292,34 @@ export async function POST(request: NextRequest) {
       : (websiteReferral ??
         bookingReferralSourceForBusiness(request, businessSlug));
 
+    const totalAfterDiscount = discountSnapshot
+      ? Math.max(0, totalPriceCentsForEmail - discountSnapshot.discountCents)
+      : totalPriceCentsForEmail;
+    const bookingTax = publicBookingStoredTax({
+      membershipCovered: paymentMethodForInsert === 'membership',
+      paySettings,
+      priceAfterDiscountCents: totalAfterDiscount,
+    });
+    const ownerDepositPrepared = await prepareOwnerCreateDeposit(supabase, {
+      ownerManualBooking,
+      requireDeposit: body.requireDeposit === true,
+      membershipCovered: paymentMethodForInsert === 'membership',
+      businessId,
+      paymentsEnabled: paySettings?.payments_enabled === true,
+      depositsEnabled: paySettings?.deposits_enabled === true,
+      depositType: ownerDepositType,
+      depositValue: ownerDepositValue,
+      totalCents: bookingTax.totalCents,
+    });
+    if (!ownerDepositPrepared.ok) {
+      return publicBookingJson(
+        requestId,
+        { success: false, error: ownerDepositPrepared.error },
+        400
+      );
+    }
+    const ownerDeposit = ownerDepositPrepared.deposit;
+
     const result = await createBooking(supabase, {
       businessId,
       businessSlug,
@@ -1207,14 +1344,6 @@ export async function POST(request: NextRequest) {
       ...(appointmentRequest ? { status: 'requested' as const } : {}),
     });
 
-    const totalAfterDiscount = discountSnapshot
-      ? Math.max(0, totalPriceCentsForEmail - discountSnapshot.discountCents)
-      : totalPriceCentsForEmail;
-    const bookingTax = publicBookingStoredTax({
-      membershipCovered: paymentMethodForInsert === 'membership',
-      paySettings,
-      priceAfterDiscountCents: totalAfterDiscount,
-    });
     try {
       await insertBookingPaymentsRowForNoCheckoutPublicBooking(supabase, {
         bookingId: result.id,
@@ -1226,6 +1355,7 @@ export async function POST(request: NextRequest) {
         paymentsEnabled: paySettings?.payments_enabled === true,
         checkoutMode: paySettings?.checkout_mode ?? null,
         clientPaymentMethod: paymentMethodForInsert,
+        ownerDeposit: ownerDepositInsert(ownerDeposit),
       });
     } catch (payErr) {
       logBookingTransaction(requestId, 'error', 'payments_failed', {
@@ -1252,17 +1382,23 @@ export async function POST(request: NextRequest) {
     const hasPriceLineItems =
       basePriceForEmail > 0 || selectedAddOnsForEmail.length > 0;
 
-    const paymentSummary = buildPublicBookingNoCheckoutPaymentSummary({
-      paymentsEnabled: paySettings?.payments_enabled === true,
-      checkoutMode: paySettings?.checkout_mode,
-      clientPaymentMethod,
-      currency: paySettings?.currency?.trim() || 'usd',
-      totalPriceCents:
-        bookingTax.taxCents > 0
-          ? bookingTax.totalCents
-          : totalPriceCentsForEmail,
-      hasPriceLineItems,
-    });
+    const paymentSummary = ownerDeposit
+      ? ownerDepositPaymentSummary({
+          depositCents: ownerDeposit.depositCents,
+          totalCents: bookingTax.totalCents,
+          currency: paySettings?.currency?.trim() || 'usd',
+        })
+      : buildPublicBookingNoCheckoutPaymentSummary({
+          paymentsEnabled: paySettings?.payments_enabled === true,
+          checkoutMode: paySettings?.checkout_mode,
+          clientPaymentMethod,
+          currency: paySettings?.currency?.trim() || 'usd',
+          totalPriceCents:
+            bookingTax.taxCents > 0
+              ? bookingTax.totalCents
+              : totalPriceCentsForEmail,
+          hasPriceLineItems,
+        });
 
     const availabilityEmailPayload: AvailabilityBookingNotificationPayload = {
       customerName: sanitizedCustomer.fullName.trim(),
@@ -1306,7 +1442,18 @@ export async function POST(request: NextRequest) {
       customerNotes: sanitizedCustomer.notes?.trim() || undefined,
       createdByOwner: ownerManualBooking || undefined,
       ...(appointmentRequest ? { appointmentRequest: true } : {}),
+      ...(ownerDeposit
+        ? {
+            depositRequired: true,
+            depositAmountCents: ownerDeposit.depositCents,
+          }
+        : {}),
     };
+    const hubUrl = await resolveAppointmentHubUrl(supabase, {
+      visitId: result.visitId,
+      businessId,
+    });
+    if (hubUrl) availabilityEmailPayload.hubUrl = hubUrl;
 
     await notifyOwnerForAvailabilityBookingCreated(supabase, {
       correlationId: requestId,
@@ -1371,14 +1518,27 @@ export async function POST(request: NextRequest) {
         businessId,
         bookingId: result.id,
         customerId: result.customerId,
-        type: 'booking_confirmation',
+        type: ownerDeposit
+          ? 'booking_deposit_required'
+          : 'booking_confirmation',
         to: sanitizedCustomer.phone,
-        message: buildBookingConfirmedSms({
-          businessName: businessDisplayName,
-          scheduledDate: body.scheduledDate,
-          startTime: body.startTime.trim(),
-        }),
-        dedupeKey: `${result.id}:booking_confirmation`,
+        message: ownerDeposit
+          ? buildBookingDepositRequiredSms({
+              businessName: businessDisplayName,
+              scheduledDate: body.scheduledDate,
+              startTime: body.startTime.trim(),
+              depositCents: ownerDeposit.depositCents,
+              hubUrl,
+            })
+          : buildBookingConfirmedSms({
+              businessName: businessDisplayName,
+              scheduledDate: body.scheduledDate,
+              startTime: body.startTime.trim(),
+              hubUrl,
+            }),
+        dedupeKey: ownerDeposit
+          ? `${result.id}:booking_deposit_required`
+          : `${result.id}:booking_confirmation`,
         correlationId: requestId,
       });
       customerSmsOutcome = smsResult.sent ? 'sent' : 'failed';
@@ -1405,6 +1565,7 @@ export async function POST(request: NextRequest) {
           id: result.id,
           visitId: result.visitId,
           jobCount: 1,
+          hubUrl,
         },
       },
       201,

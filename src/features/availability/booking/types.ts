@@ -338,6 +338,11 @@ export interface CreateBookingRequest {
    */
   membershipId?: string;
   /**
+   * Owner create only. When true, create the visit now and require the shop
+   * deposit before it is treated as paid. Server recomputes the amount.
+   */
+  requireDeposit?: boolean;
+  /**
    * Public customers only: transactional SMS opt-in from the contact checkbox.
    * Default true when omitted on public create; owner manual should omit.
    */

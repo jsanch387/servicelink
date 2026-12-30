@@ -4,6 +4,7 @@
  * `customer_memberships.initial_booking_id`.
  */
 
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { createBooking } from '@/features/availability/services/bookingService';
 import { buildPublicBookingServiceLocation } from '@/features/business-profile/utils/publicServiceLocation';
 import { enforceFreeTierBookingCapBeforeCreate } from '@/features/availability/services/enforceFreeTierBookingCapBeforeCreate';
@@ -472,6 +473,11 @@ export async function ensureMembershipInitialBooking(
     }),
     customerNotes: membershipVisitNotesForEmail(customer.notes),
   };
+  const hubUrl = await resolveAppointmentHubUrl(supabase, {
+    visitId: bookingId,
+    businessId: biz.id,
+  });
+  if (hubUrl) emailPayload.hubUrl = hubUrl;
 
   try {
     await notifyOwnerForAvailabilityBookingCreated(supabase, {

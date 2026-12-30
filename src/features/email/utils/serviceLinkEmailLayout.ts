@@ -356,15 +356,11 @@ export function wrapServiceLinkEmail(params: {
             <td class="email-main-card" style="background-color:${CARD_BG};border:1px solid ${CARD_BORDER};border-radius:20px;padding:28px 20px 28px 20px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
-                  <td style="padding:0 0 8px 0;">
-                    <h1 style="margin:0;font-family:${SERVICE_LINK_EMAIL_FONT};font-size:22px;font-weight:600;letter-spacing:-0.5px;line-height:28px;color:${TEXT_PRIMARY};">
+                  <td style="padding:0 0 24px 0;">
+                    <h1 style="margin:0;padding:0;font-family:${SERVICE_LINK_EMAIL_FONT};font-size:22px;font-weight:600;letter-spacing:-0.5px;line-height:28px;color:${TEXT_PRIMARY};">
                       ${escapeHtml(params.heading)}
                     </h1>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:0 0 24px 0;">
-                    ${serviceLinkEmailParagraph(params.subtitle)}
+                    <p style="margin:6px 0 0 0;font-family:${SERVICE_LINK_EMAIL_FONT};font-size:15px;line-height:22px;color:${TEXT_SECONDARY};">${escapeHtml(params.subtitle)}</p>
                   </td>
                 </tr>
                 <tr>

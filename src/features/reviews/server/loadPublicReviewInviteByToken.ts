@@ -60,6 +60,62 @@ export async function loadPublicReviewInviteByToken(
     return { ok: false, reason: 'expired' };
   }
 
+  return hydratePublicReviewInvite(supabase, invite);
+}
+
+export async function loadPublicReviewInviteByBookingId(
+  supabase: SupabaseClient,
+  bookingId: string
+): Promise<LoadPublicReviewInviteResult> {
+  const id = bookingId.trim();
+  if (!id) return { ok: false, reason: 'not_found' };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: invite, error: inviteError } = await (supabase as any)
+    .from('review_invites')
+    .select('id, business_id, booking_id, customer_id, status, expires_at')
+    .eq('booking_id', id)
+    .maybeSingle();
+
+  if (inviteError) {
+    console.error(
+      '[reviews] loadPublicReviewInvite booking query',
+      inviteError
+    );
+    return { ok: false, reason: 'not_found' };
+  }
+
+  if (!invite?.id) {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  const status = String(invite.status ?? '');
+  if (status === 'submitted') {
+    return { ok: false, reason: 'already_submitted' };
+  }
+  if (status !== 'pending') {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  const expiresAt = invite.expires_at
+    ? new Date(String(invite.expires_at)).getTime()
+    : 0;
+  if (!expiresAt || expiresAt <= Date.now()) {
+    return { ok: false, reason: 'expired' };
+  }
+
+  return hydratePublicReviewInvite(supabase, invite);
+}
+
+async function hydratePublicReviewInvite(
+  supabase: SupabaseClient,
+  invite: {
+    id: string;
+    business_id?: string | null;
+    booking_id?: string | null;
+    customer_id?: string | null;
+  }
+): Promise<LoadPublicReviewInviteResult> {
   const businessId = String(invite.business_id ?? '').trim();
   const bookingId = String(invite.booking_id ?? '').trim();
   if (!businessId || !bookingId) {
@@ -106,7 +162,7 @@ export async function loadPublicReviewInviteByToken(
       bookingId,
       customerId:
         (booking as { customer_id?: string | null }).customer_id?.trim() ||
-        (invite.customer_id as string | null)?.trim() ||
+        invite.customer_id?.trim() ||
         null,
       serviceName:
         String(

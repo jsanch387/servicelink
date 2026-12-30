@@ -23,6 +23,14 @@ export interface BookingSmsContext {
   scheduledDate: string;
   /** HH:mm 24h wall time */
   startTime: string;
+  /** Public appointment hub URL, when the visit already has a short link. */
+  hubUrl?: string | null;
+}
+
+function withAppointmentHubLink(body: string, hubUrl?: string | null): string {
+  const url = hubUrl?.trim();
+  if (!url) return body;
+  return `${body}\nView your appointment: ${url}`;
 }
 
 /** Formats a `YYYY-MM-DD` date as e.g. "Mon, Jun 15" without timezone drift. */
@@ -52,7 +60,46 @@ export function buildBookingConfirmedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `Your appointment with ${name} is confirmed for ${date} at ${time}.`
+    withAppointmentHubLink(
+      `Your appointment with ${name} is confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
+  );
+}
+
+function formatSmsMoney(cents: number): string {
+  const dollars = Math.max(0, cents) / 100;
+  return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;
+}
+
+/** Owner created the visit and a deposit is required to hold the time. */
+export function buildBookingDepositRequiredSms(
+  ctx: BookingSmsContext & { depositCents: number }
+): string {
+  const { date, time } = formatDateAndTime(ctx);
+  const name = smsBusinessName(ctx.businessName);
+  const amount = formatSmsMoney(ctx.depositCents);
+  const hubUrl = ctx.hubUrl?.trim();
+  const payLine = hubUrl
+    ? `A ${amount} deposit is requested to confirm: ${hubUrl}`
+    : `A ${amount} deposit is requested to confirm.`;
+  return withOptOut(
+    `Your appointment with ${name} is pending for ${date} at ${time}. ${payLine}`
+  );
+}
+
+/** Sent after the customer pays the hub deposit. */
+export function buildBookingDepositReceivedSms(
+  ctx: BookingSmsContext & { depositCents: number }
+): string {
+  const { date, time } = formatDateAndTime(ctx);
+  const name = smsBusinessName(ctx.businessName);
+  const amount = formatSmsMoney(ctx.depositCents);
+  return withOptOut(
+    withAppointmentHubLink(
+      `Your ${amount} deposit with ${name} is received. Your appointment is confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
   );
 }
 
@@ -61,7 +108,10 @@ export function buildBookingRequestReceivedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `We received your appointment request with ${name} for ${date} at ${time}. We'll text you when it's confirmed.`
+    withAppointmentHubLink(
+      `We received your appointment request with ${name} for ${date} at ${time}. We'll text you when it's confirmed.`,
+      ctx.hubUrl
+    )
   );
 }
 
@@ -79,7 +129,10 @@ export function buildBookingRequestApprovedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `Your appointment with ${name} was confirmed for ${date} at ${time}.`
+    withAppointmentHubLink(
+      `Your appointment with ${name} was confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
   );
 }
 
