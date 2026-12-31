@@ -3,6 +3,7 @@
  *
  * Returns a page of V2 bookings (newest first) or the bookings in a date
  * range for the calendar. Used by the dashboard Bookings page.
+ * Auth: Bearer (mobile) or cookies (web). Each row includes `payment`.
  */
 
 import { listBookingsForOwner } from '@/features/availability/booking/server/listBookingsForOwner';
@@ -13,8 +14,8 @@ import {
 } from '@/features/availability/services/expirePastAppointmentRequests';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
 import { assignedUserFilter } from '@/features/team/utils/bookingVisibility';
+import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
 import { createSupabaseAdminClient } from '@/libs/supabase/admin';
-import { createSupabaseServerClient } from '@/libs/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(request: NextRequest) {
@@ -27,8 +28,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const supabase = await createSupabaseServerClient();
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        { success: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
 
+    const { supabase } = auth;
     const authResult = await requireBusinessPermission(
       supabase,
       'bookings.read'

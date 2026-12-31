@@ -95,6 +95,7 @@ App Store: mobile does **not** sell Pro. Plan changes stay on web. Mobile still 
 Contracts (the Expo app is not in this workspace):
 
 - [`mobile-booking-actions.md`](./contracts/mobile-booking-actions.md) — job lifecycle + SMS
+- [`mobile-booking-cancel.md`](./contracts/mobile-booking-cancel.md) — cancel + deposit refund/keep
 - [`mobile-booking-tap-to-pay.md`](./contracts/mobile-booking-tap-to-pay.md)
 - [`mobile-push-notifications.md`](./contracts/mobile-push-notifications.md)
 - [`mobile-onboarding-complete.md`](./contracts/mobile-onboarding-complete.md)

@@ -117,13 +117,29 @@ Do **not** use this endpoint for:
 
 ---
 
+## Load payment before cancel
+
+```http
+GET /api/availability/bookings/{bookingId}
+```
+
+Bearer auth. **200** `data` is the same display shape as the list, including `payment`.
+
+If `payment.paidOnlineAmountCents > 0`, ask refund or keep before PATCH. Unpaid deposits have `paidOnlineAmountCents = 0` and use the simple cancel.
+
+`GET /api/availability/bookings` also accepts Bearer and includes `payment` on each row.
+
+---
+
 ## Mobile UI rules
 
-1. Confirm before send (“Cancel this appointment?”).
-2. On **200**: remove from upcoming / show canceled; toast success.
-3. Do **not** send the cancel email from the app.
-4. If this booking was a membership period visit, refetch subscriber detail — visit status should flip to **needs_visit** (when eligible).
-5. On **4xx/5xx**: keep booking confirmed; show `error` string.
+1. If `paidOnlineAmountCents` is 0, confirm (“Cancel booking?”).
+2. If `paidOnlineAmountCents > 0`, ask: refund the deposit, or keep it and cancel. Refund opens a second confirm (“Refund deposit?”) before the PATCH.
+3. Keep sends `depositResolution: "keep"`. Refund sends `depositResolution: "refund"`.
+4. On **200**: remove from upcoming / show canceled; toast success. Show Refunded / Kept from `payment`.
+5. Do **not** send the cancel email or SMS from the app. Do **not** call Stripe from the app.
+6. If this booking was a membership period visit, refetch subscriber detail — visit status should flip to **needs_visit** (when eligible).
+7. On **4xx/5xx**: keep booking confirmed; show `error` string. **502** means the refund failed.
 
 ---
 
@@ -134,6 +150,7 @@ async function cancelAppointment(args: {
   accessToken: string;
   bookingId: string;
   apiOrigin: string;
+  depositResolution?: 'refund' | 'keep';
 }): Promise<
   | { ok: true; booking: { id: string; status: string } }
   | { ok: false; error: string }
@@ -146,7 +163,11 @@ async function cancelAppointment(args: {
         Authorization: `Bearer ${args.accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ status: 'cancelled' }),
+      body: JSON.stringify(
+        args.depositResolution
+          ? { status: 'cancelled', depositResolution: args.depositResolution }
+          : { status: 'cancelled' }
+      ),
     }
   );
   const json = (await res.json().catch(() => null)) as {
@@ -167,9 +188,12 @@ async function cancelAppointment(args: {
 ## Web checklist before mobile ships
 
 - [x] `PATCH /api/availability/bookings/[id]` accepts **Bearer** via `getAuthenticatedUser` (parity with `/actions`)
+- [x] `GET /api/availability/bookings/[id]` returns `payment.paidOnlineAmountCents` for the refund/keep choice
+- [x] Paid online cancel requires `depositResolution` and refunds before cancel
 - [ ] Cancel still sends customer email when email on file
 - [ ] Membership period visit unlink still runs on cancel
 - [ ] Smoke: cancel confirmed booking → status `cancelled` → customer gets email → slot free
+- [ ] Smoke: paid deposit → Refund and cancel → Stripe refund → cancelled + Refunded
 
 ---
 

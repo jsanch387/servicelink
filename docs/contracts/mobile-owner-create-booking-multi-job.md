@@ -60,6 +60,7 @@ Same path as the parent owner-create contract.
 | `customer`              | object  | Yes      | Who / address / notes. **Do not** put vehicle on `customer` when using `jobs` — use each job’s `vehicle`. |
 | `paymentMethodSelected` | string  | No       | `"none"` for owner                                                                                        |
 | `ownerManualBooking`    | boolean | Yes      | `true`                                                                                                    |
+| `requireDeposit`        | boolean | No       | Same as single-job owner create. See [`mobile-owner-create-booking-deposit.md`](./mobile-owner-create-booking-deposit.md). |
 | `serviceLocationType`   | string  | Yes\*    | `"mobile"` \| `"shop"`                                                                                    |
 | `jobs`                  | array   | Yes      | 1…20 items                                                                                                |
 
@@ -249,6 +250,7 @@ Owner schedule override: no `409` for time-off / lead time. **Existing booking o
 - [ ] Appointment duration is implied by sum of job durations — do not send top-level `durationMinutes` with `jobs`.
 - [ ] On `201`, use `data.id` as the appointment id (cancel / complete / pay / refresh).
 - [ ] Free-tier: one create = one visit.
+- [ ] Require deposit: follow [`mobile-owner-create-booking-deposit.md`](./mobile-owner-create-booking-deposit.md).
 
 ---
 
@@ -262,6 +264,7 @@ type OwnerCreateAppointmentRequest = {
   startTime: string; // H:mm or HH:mm — appointment start
   paymentMethodSelected?: 'none';
   ownerManualBooking: true;
+  requireDeposit?: boolean;
   serviceLocationType: 'mobile' | 'shop';
   customer: {
     fullName: string;
@@ -298,6 +301,7 @@ type OwnerCreateAppointmentResponse =
         id: string;
         visitId: string;
         jobCount: number;
+        hubUrl?: string | null;
       };
     }
   | { success: false; error: string; errorCode?: string };

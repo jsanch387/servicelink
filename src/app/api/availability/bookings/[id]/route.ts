@@ -1,4 +1,9 @@
 /**
+ * GET /api/availability/bookings/[id]
+ *
+ * Requires bookings.read. Returns one booking in the list display shape,
+ * including `payment` so cancel can see a collected online deposit.
+ *
  * PATCH /api/availability/bookings/[id]
  *
  * Requires bookings.write. Status and reschedule writes use the service-role
@@ -26,6 +31,7 @@ import {
 import { syncBookingPaymentTaxAfterDiscount } from '@/features/availability/booking/server/syncBookingPaymentTaxAfterDiscount';
 import { completeBookingWithSideEffects } from '@/features/availability/services/completeBookingWithSideEffects';
 import { cancelBookingWithDeposit } from '@/features/availability/booking/server/cancelBookingWithDeposit';
+import { loadOwnerBookingDisplay } from '@/features/availability/booking/server/loadOwnerBookingDisplay';
 import {
   BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
   selectWithOptionalRefundColumns,
@@ -83,6 +89,60 @@ async function getWritableBusinessId(supabase: SupabaseClient<Database>) {
     return { error: resolved.error, status: resolved.status };
   }
   return { businessId: resolved.businessId };
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: bookingId } = await params;
+    if (!bookingId?.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'Booking ID required' },
+        { status: 400 }
+      );
+    }
+
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        { success: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
+
+    const resolved = await requireBusinessPermission(
+      auth.supabase,
+      'bookings.read'
+    );
+    if (!resolved.ok) {
+      return NextResponse.json(
+        { success: false, error: resolved.error },
+        { status: resolved.status }
+      );
+    }
+
+    const loaded = await loadOwnerBookingDisplay(auth.supabase, {
+      businessId: resolved.businessId,
+      bookingId: bookingId.trim(),
+      actor: resolved.context,
+    });
+    if (!loaded.ok) {
+      return NextResponse.json(
+        { success: false, error: loaded.error },
+        { status: loaded.httpStatus }
+      );
+    }
+
+    return NextResponse.json({ success: true, data: loaded.booking });
+  } catch (err) {
+    console.error('[API] GET /api/availability/bookings/[id]:', err);
+    return NextResponse.json(
+      { success: false, error: 'Failed to load booking' },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PATCH(

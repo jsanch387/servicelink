@@ -176,7 +176,7 @@ Requested visits show the first step as **Requested**.
 
 ## Owner create with deposit
 
-Owner create is `POST /api/public/bookings` with `ownerManualBooking` and `requireDeposit: true`.
+Owner create is `POST /api/public/bookings` with `ownerManualBooking` and `requireDeposit: true`. Web cookies and mobile Bearer use the same route. Mobile contract: [`docs/contracts/mobile-owner-create-booking-deposit.md`](../../../../docs/contracts/mobile-owner-create-booking-deposit.md).
 
 Ready checks (`assertOwnerCreateDepositReady`): Pro, payments on, deposits on, Stripe Connect charges enabled.
 
@@ -230,7 +230,7 @@ After pay:
 
 ## Owner cancel after a paid deposit
 
-Cancel is owner-driven from appointment details (web) or `PATCH /api/availability/bookings/{id}`.
+Cancel is owner-driven from appointment details (web or mobile) or `PATCH /api/availability/bookings/{id}`. Mobile loads `GET /api/availability/bookings/{id}` first to read `payment.paidOnlineAmountCents`.
 
 UI: Cancel → Refund deposit or Keep deposit → if Refund, confirm → Stripe refund.
 
