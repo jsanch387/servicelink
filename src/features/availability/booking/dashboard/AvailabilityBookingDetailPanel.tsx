@@ -373,7 +373,8 @@ export function AvailabilityBookingDetailPanel({
                 </span>
                 <p className="text-sm leading-snug text-white/60">
                   This customer asked for this time. Approve it to confirm the
-                  appointment, or deny it.
+                  appointment, or deny it. If deposits are on, approving also
+                  asks them to pay the deposit.
                 </p>
               </div>
               {showRequestDecision ? (

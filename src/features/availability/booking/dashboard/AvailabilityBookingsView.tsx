@@ -208,7 +208,9 @@ export function AvailabilityBookingsView({
       return;
     }
     setSelectedBooking(prev =>
-      prev && prev.id === id ? { ...prev, status: 'confirmed' } : prev
+      prev && prev.id === id
+        ? { ...prev, ...(result.booking ?? {}), status: 'confirmed' }
+        : prev
     );
   };
 

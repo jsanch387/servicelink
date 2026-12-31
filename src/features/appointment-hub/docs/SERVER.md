@@ -8,14 +8,15 @@ Public routes stay thin. Feature servers own the work.
 
 ## Public entry points
 
-| Entry                                       | File                                                   | Server                                                                                                  |
-| ------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `GET /a/{code}`                             | `src/app/a/[code]/page.tsx`                            | Rate limit → optional `?session_id=` confirm → `loadPublicAppointmentHub` → `resolveAppointmentHubView` |
-| `GET /a`                                    | `src/app/a/page.tsx`                                   | Always 404                                                                                              |
-| `POST /api/public/appointment-hub/checkout` | `src/app/api/public/appointment-hub/checkout/route.ts` | `createAppointmentHubDepositCheckout`                                                                   |
-| `POST /api/public/appointment-hub/review`   | `src/app/api/public/appointment-hub/review/route.ts`   | `submitAppointmentHubReview`                                                                            |
-| Connect webhook                             | `src/app/api/stripe/webhook/route.ts`                  | `appointment_hub_deposit` → `applyAppointmentHubDepositCheckoutCompleted`                               |
-| Owner cancel                                | `PATCH /api/availability/bookings/{id}`                | `cancelBookingWithDeposit`                                                                              |
+| Entry                                       | File                                                            | Server                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /a/{code}`                             | `src/app/a/[code]/page.tsx`                                     | Rate limit → optional `?session_id=` confirm → `loadPublicAppointmentHub` → `resolveAppointmentHubView` |
+| `GET /a`                                    | `src/app/a/page.tsx`                                            | Always 404                                                                                              |
+| `POST /api/public/appointment-hub/checkout` | `src/app/api/public/appointment-hub/checkout/route.ts`          | `createAppointmentHubDepositCheckout`                                                                   |
+| `POST /api/public/appointment-hub/review`   | `src/app/api/public/appointment-hub/review/route.ts`            | `submitAppointmentHubReview`                                                                            |
+| Connect webhook                             | `src/app/api/stripe/webhook/route.ts`                           | `appointment_hub_deposit` → `applyAppointmentHubDepositCheckoutCompleted`                               |
+| Owner cancel                                | `PATCH /api/availability/bookings/{id}`                         | `cancelBookingWithDeposit`                                                                              |
+| Owner approve request                       | `PATCH /api/availability/bookings/{id}` `{ status: confirmed }` | `approveRequestedBooking` → maybe `attachApprovedRequestDeposit`                                        |
 
 Rate limits (`src/server/rateLimit/publicApiRateLimit.ts`):
 

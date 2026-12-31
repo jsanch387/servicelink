@@ -292,7 +292,11 @@ export function useAvailabilityBookings() {
       id: string,
       status: StatusUpdate,
       depositResolution?: 'refund' | 'keep'
-    ): Promise<{ success: boolean; error?: string }> => {
+    ): Promise<{
+      success: boolean;
+      error?: string;
+      booking?: AvailabilityBookingDisplay;
+    }> => {
       try {
         const res = await fetch(API_ROUTES.availabilityBooking(id), {
           method: 'PATCH',
@@ -309,10 +313,16 @@ export function useAvailabilityBookings() {
             error: json.error ?? 'Failed to update booking',
           };
         }
+        const booking =
+          json?.data && typeof json.data === 'object'
+            ? (json.data as AvailabilityBookingDisplay)
+            : undefined;
         setBookings(prev =>
-          prev.map(b => (b.id === id ? { ...b, status } : b))
+          prev.map(b =>
+            b.id === id ? { ...b, ...(booking ?? {}), status } : b
+          )
         );
-        return { success: true };
+        return { success: true, booking };
       } catch {
         return { success: false, error: 'Failed to update booking' };
       }

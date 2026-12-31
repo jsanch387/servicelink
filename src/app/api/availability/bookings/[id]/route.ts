@@ -269,9 +269,14 @@ export async function PATCH(
           { status: approved.httpStatus }
         );
       }
+      const payment = await loadPaymentRowForBooking(admin, bookingId.trim());
       return NextResponse.json({
         success: true,
-        data: mapBookingRowToDisplay(approved.row),
+        data: attachPaymentSummaryToDisplay(
+          mapBookingRowToDisplay(approved.row),
+          approved.row,
+          payment
+        ),
       });
     }
 

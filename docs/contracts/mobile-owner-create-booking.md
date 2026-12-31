@@ -68,26 +68,26 @@ Set **`ownerManualBooking`** to **`true`** so the route treats this as an owner 
 
 ### Top-level fields
 
-| Field                     | Type    | Required | Notes                                                                                                                                                 |
-| ------------------------- | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `businessSlug`            | string  | Yes      | Must match the business’s public slug (used with `businessId` for consistency checks).                                                                |
-| `businessId`              | string  | Yes      | UUID of `business_profiles.id` for this business. Must equal the slug’s business **and** the authenticated owner’s business.                          |
-| `serviceName`             | string  | Yes      | Catalog service name or owner-entered custom job name.                                                                                                |
-| `serviceId`               | string  | Catalog  | Send for a catalog service. **Omit for a custom job.**                                                                                                |
-| `servicePriceOptionLabel` | string  | No       | Selected catalog pricing-option label. Omit for custom jobs. Server stores `"{serviceName} — {label}"` as the booking service snapshot.               |
-| `servicePriceCents`       | number  | Yes      | Base/selected-option price for catalog services, or owner-entered custom-job price. Send integer cents; `0` is valid.                                 |
-| `selectedAddOns`          | array   | No       | Selected catalog add-on snapshots. Omit or send `[]` when none; normally omit for custom jobs. See the exact item shape below.                        |
-| `durationMinutes`         | number  | Yes      | **Total** appointment length: service/custom duration plus all selected add-on durations. Send a positive integer.                                    |
-| `scheduledDate`           | string  | Yes      | `YYYY-MM-DD`.                                                                                                                                         |
-| `startTime`               | string  | Yes      | `H:mm` or `HH:mm` (24h), e.g. `9:30` or `09:30`.                                                                                                      |
-| `customer`                | object  | Yes      | See **Customer object** below.                                                                                                                        |
-| `paymentMethodSelected`   | string  | No       | Owner web flow does **not** collect card on this POST; send **`"none"`** (same as dashboard owner confirm). Omit is also treated as unset downstream. |
-| `ownerManualBooking`      | boolean | Yes      | Must be **`true`** for this contract.                                                                                                                 |
+| Field                     | Type    | Required | Notes                                                                                                                                                          |
+| ------------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `businessSlug`            | string  | Yes      | Must match the business’s public slug (used with `businessId` for consistency checks).                                                                         |
+| `businessId`              | string  | Yes      | UUID of `business_profiles.id` for this business. Must equal the slug’s business **and** the authenticated owner’s business.                                   |
+| `serviceName`             | string  | Yes      | Catalog service name or owner-entered custom job name.                                                                                                         |
+| `serviceId`               | string  | Catalog  | Send for a catalog service. **Omit for a custom job.**                                                                                                         |
+| `servicePriceOptionLabel` | string  | No       | Selected catalog pricing-option label. Omit for custom jobs. Server stores `"{serviceName} — {label}"` as the booking service snapshot.                        |
+| `servicePriceCents`       | number  | Yes      | Base/selected-option price for catalog services, or owner-entered custom-job price. Send integer cents; `0` is valid.                                          |
+| `selectedAddOns`          | array   | No       | Selected catalog add-on snapshots. Omit or send `[]` when none; normally omit for custom jobs. See the exact item shape below.                                 |
+| `durationMinutes`         | number  | Yes      | **Total** appointment length: service/custom duration plus all selected add-on durations. Send a positive integer.                                             |
+| `scheduledDate`           | string  | Yes      | `YYYY-MM-DD`.                                                                                                                                                  |
+| `startTime`               | string  | Yes      | `H:mm` or `HH:mm` (24h), e.g. `9:30` or `09:30`.                                                                                                               |
+| `customer`                | object  | Yes      | See **Customer object** below.                                                                                                                                 |
+| `paymentMethodSelected`   | string  | No       | Owner web flow does **not** collect card on this POST; send **`"none"`** (same as dashboard owner confirm). Omit is also treated as unset downstream.          |
+| `ownerManualBooking`      | boolean | Yes      | Must be **`true`** for this contract.                                                                                                                          |
 | `requireDeposit`          | boolean | No       | Owner Review toggle. `true` holds the confirmed visit until the customer pays the shop deposit on the hub. Server recomputes the amount. See deposit addendum. |
-| `serviceLocationType`     | string  | Yes\*    | **`"mobile"`** or **`"shop"`**. Required when the business supports both; recommended always. Single-mode businesses can be inferred server-side.     |
-| `customerServiceLocation` | string  | No       | Web alias for the same choice. Mobile should send **`serviceLocationType`** instead. If both are sent, **`serviceLocationType` wins**.                |
-| `promoCode`               | string  | No       | **Ignored** on owner manual booking. Promo codes are public-checkout only.                                                                            |
-| `discountSource` …        | mixed   | No       | Optional **Review preview** fields (`discountSaleId`, `discountCents`, etc.). **Ignored** — server recomputes the sale snapshot. See sale addendum.   |
+| `serviceLocationType`     | string  | Yes\*    | **`"mobile"`** or **`"shop"`**. Required when the business supports both; recommended always. Single-mode businesses can be inferred server-side.              |
+| `customerServiceLocation` | string  | No       | Web alias for the same choice. Mobile should send **`serviceLocationType`** instead. If both are sent, **`serviceLocationType` wins**.                         |
+| `promoCode`               | string  | No       | **Ignored** on owner manual booking. Promo codes are public-checkout only.                                                                                     |
+| `discountSource` …        | mixed   | No       | Optional **Review preview** fields (`discountSaleId`, `discountCents`, etc.). **Ignored** — server recomputes the sale snapshot. See sale addendum.            |
 
 \*Mobile should always send `serviceLocationType`. If omitted, the server infers `mobile` for `mobile_only` and `shop` for `shop_only`; a `both` business receives `400`.
 
@@ -388,13 +388,13 @@ Owner manual booking in the **web** app does not open Stripe Checkout on confirm
 
 ## Related code
 
-| Piece                     | Location                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| Route handler             | `src/app/api/public/bookings/route.ts`                                             |
-| Sale auto-apply (owner)   | [`mobile-owner-create-booking-sale.md`](./mobile-owner-create-booking-sale.md)     |
+| Piece                     | Location                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| Route handler             | `src/app/api/public/bookings/route.ts`                                               |
+| Sale auto-apply (owner)   | [`mobile-owner-create-booking-sale.md`](./mobile-owner-create-booking-sale.md)       |
 | Require deposit (owner)   | [`mobile-owner-create-booking-deposit.md`](./mobile-owner-create-booking-deposit.md) |
-| Service location persist  | `src/features/availability/booking/utils/resolveBookingServiceLocationType.ts`     |
-| Booking insert            | `src/features/availability/services/bookingService.ts` → `createBooking`           |
-| Auth helper               | `src/libs/api/getAuthenticatedUser.ts`                                             |
-| Owner business resolution | `src/server/resolveCurrentBusinessId.ts`                                           |
-| Customer email            | `sendAvailabilityBookingCustomerConfirmationEmail` (availability booking template) |
+| Service location persist  | `src/features/availability/booking/utils/resolveBookingServiceLocationType.ts`       |
+| Booking insert            | `src/features/availability/services/bookingService.ts` → `createBooking`             |
+| Auth helper               | `src/libs/api/getAuthenticatedUser.ts`                                               |
+| Owner business resolution | `src/server/resolveCurrentBusinessId.ts`                                             |
+| Customer email            | `sendAvailabilityBookingCustomerConfirmationEmail` (availability booking template)   |

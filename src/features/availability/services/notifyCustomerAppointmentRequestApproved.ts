@@ -2,15 +2,19 @@
  * Customer email and SMS after the business approves an appointment request.
  * Both channels send when both contacts exist. A missing contact is skipped.
  * Failures never roll back the approval.
+ * When a deposit was attached, reuse the hub deposit-required email and SMS.
  */
 
 import { parseStoredBookingJobDetails } from '@/features/availability/booking/utils/parseStoredBookingJobDetails';
+import { ownerDepositPaymentSummary } from '@/features/availability/booking/utils/ownerDepositPaymentSummary';
 import { wallClockHHmm } from '@/features/availability/booking/utils/wallClockHHmm';
+import type { AttachedApprovedRequestDeposit } from '@/features/availability/booking/server/attachApprovedRequestDeposit';
 import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { sendAvailabilityBookingCustomerConfirmationEmail } from '@/features/email';
 import type { AvailabilityBookingNotificationPayload } from '@/features/email/availability-booking-notification/types';
 import { buildAvailabilityBookingEmailServiceLocation } from '@/features/email/availability-booking-notification/buildAvailabilityBookingEmailServiceLocation';
 import {
+  buildBookingDepositRequiredSms,
   buildBookingRequestApprovedSms,
   sendAndRecordSms,
 } from '@/features/sms';
@@ -21,6 +25,8 @@ import type { BookingRow } from '../booking/dashboard/utils/mapBookingRowToDispl
 import { rescheduleEmailServiceName } from './notifyCustomerAvailabilityBookingRescheduled';
 
 export const APPOINTMENT_REQUEST_APPROVED_SMS_TYPE = 'booking_request_approved';
+export const APPOINTMENT_REQUEST_APPROVED_DEPOSIT_SMS_TYPE =
+  'booking_deposit_required';
 
 export type AppointmentRequestApprovedNotifyResult = {
   email: 'sent' | 'skipped' | 'failed';
@@ -109,7 +115,8 @@ function confirmationPayload(
 
 export async function notifyCustomerAppointmentRequestApproved(
   supabase: SupabaseClient<Database>,
-  booking: BookingRow
+  booking: BookingRow,
+  deposit?: AttachedApprovedRequestDeposit | null
 ): Promise<AppointmentRequestApprovedNotifyResult> {
   const bookingId = String(booking.id ?? '').trim();
   const businessId = String(booking.business_id ?? '').trim();
@@ -140,9 +147,21 @@ export async function notifyCustomerAppointmentRequestApproved(
     visitId,
     businessId,
   });
+  const depositRequired = Boolean(deposit && deposit.depositCents > 0);
   const payload = {
     ...confirmationPayload(booking, startTime),
     hubUrl,
+    ...(depositRequired && deposit
+      ? {
+          depositRequired: true,
+          depositAmountCents: deposit.depositCents,
+          paymentSummary: ownerDepositPaymentSummary({
+            depositCents: deposit.depositCents,
+            totalCents: deposit.totalCents,
+            currency: deposit.currency,
+          }),
+        }
+      : {}),
   };
 
   const sendEmail = async (): Promise<
@@ -193,20 +212,32 @@ export async function notifyCustomerAppointmentRequestApproved(
       return 'skipped';
     }
 
+    const smsType = depositRequired
+      ? APPOINTMENT_REQUEST_APPROVED_DEPOSIT_SMS_TYPE
+      : APPOINTMENT_REQUEST_APPROVED_SMS_TYPE;
     const sms = await sendAndRecordSms({
       admin,
       businessId,
       bookingId,
       customerId: booking.customer_id,
-      type: APPOINTMENT_REQUEST_APPROVED_SMS_TYPE,
+      type: smsType,
       to: phone,
-      message: buildBookingRequestApprovedSms({
-        businessName,
-        scheduledDate,
-        startTime,
-        hubUrl,
-      }),
-      dedupeKey: `${bookingId}:${APPOINTMENT_REQUEST_APPROVED_SMS_TYPE}`,
+      message:
+        depositRequired && deposit
+          ? buildBookingDepositRequiredSms({
+              businessName,
+              scheduledDate,
+              startTime,
+              depositCents: deposit.depositCents,
+              hubUrl,
+            })
+          : buildBookingRequestApprovedSms({
+              businessName,
+              scheduledDate,
+              startTime,
+              hubUrl,
+            }),
+      dedupeKey: `${bookingId}:${smsType}`,
     });
     if (sms.sent) return 'sent';
     if (SMS_SKIP_REASONS.has(sms.reason)) return 'skipped';

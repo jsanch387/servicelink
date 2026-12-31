@@ -14,6 +14,7 @@ vi.mock('@/features/email', () => ({
 
 vi.mock('@/features/sms', () => ({
   buildBookingRequestApprovedSms: vi.fn(() => 'Approved SMS'),
+  buildBookingDepositRequiredSms: vi.fn(() => 'Deposit SMS'),
   sendAndRecordSms: vi.fn(),
 }));
 
@@ -23,6 +24,7 @@ vi.mock('@/libs/supabase/admin', () => ({
 
 import { sendAvailabilityBookingCustomerConfirmationEmail } from '@/features/email';
 import {
+  buildBookingDepositRequiredSms,
   buildBookingRequestApprovedSms,
   sendAndRecordSms,
 } from '@/features/sms';
@@ -136,5 +138,54 @@ describe('notifyCustomerAppointmentRequestApproved', () => {
       sendAvailabilityBookingCustomerConfirmationEmail
     ).not.toHaveBeenCalled();
     expect(sendAndRecordSms).not.toHaveBeenCalled();
+  });
+
+  it('sends the deposit-required email and SMS when a deposit was attached', async () => {
+    vi.mocked(
+      sendAvailabilityBookingCustomerConfirmationEmail
+    ).mockResolvedValue({ sent: true });
+    vi.mocked(sendAndRecordSms).mockResolvedValue({
+      sent: true,
+      messageId: 'sms-1',
+    });
+
+    const result = await notifyCustomerAppointmentRequestApproved(
+      supabaseWithBusiness() as never,
+      booking(),
+      {
+        depositType: 'fixed',
+        depositValue: 1000,
+        depositCents: 1000,
+        totalCents: 8755,
+        currency: 'usd',
+      }
+    );
+
+    expect(result).toEqual({ email: 'sent', sms: 'sent' });
+    expect(
+      sendAvailabilityBookingCustomerConfirmationEmail
+    ).toHaveBeenCalledWith(
+      'request-check@example.com',
+      'Urban Detailing',
+      expect.objectContaining({
+        depositRequired: true,
+        depositAmountCents: 1000,
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingDepositRequiredSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositCents: 1000,
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingRequestApprovedSms).not.toHaveBeenCalled();
+    expect(sendAndRecordSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'booking_deposit_required',
+        dedupeKey: 'booking-1:booking_deposit_required',
+        message: 'Deposit SMS',
+      })
+    );
   });
 });

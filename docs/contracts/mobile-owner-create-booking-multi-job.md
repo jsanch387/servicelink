@@ -51,18 +51,18 @@ Same path as the parent owner-create contract.
 
 ### Appointment-level fields
 
-| Field                   | Type    | Required | Notes                                                                                                     |
-| ----------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `businessSlug`          | string  | Yes      | Public slug                                                                                               |
-| `businessId`            | string  | Yes      | UUID; must match owner + slug                                                                             |
-| `scheduledDate`         | string  | Yes      | `YYYY-MM-DD`                                                                                              |
-| `startTime`             | string  | Yes      | Appointment start (`H:mm` / `HH:mm`) — **one** start for the whole visit                                  |
-| `customer`              | object  | Yes      | Who / address / notes. **Do not** put vehicle on `customer` when using `jobs` — use each job’s `vehicle`. |
-| `paymentMethodSelected` | string  | No       | `"none"` for owner                                                                                        |
-| `ownerManualBooking`    | boolean | Yes      | `true`                                                                                                    |
+| Field                   | Type    | Required | Notes                                                                                                                      |
+| ----------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `businessSlug`          | string  | Yes      | Public slug                                                                                                                |
+| `businessId`            | string  | Yes      | UUID; must match owner + slug                                                                                              |
+| `scheduledDate`         | string  | Yes      | `YYYY-MM-DD`                                                                                                               |
+| `startTime`             | string  | Yes      | Appointment start (`H:mm` / `HH:mm`) — **one** start for the whole visit                                                   |
+| `customer`              | object  | Yes      | Who / address / notes. **Do not** put vehicle on `customer` when using `jobs` — use each job’s `vehicle`.                  |
+| `paymentMethodSelected` | string  | No       | `"none"` for owner                                                                                                         |
+| `ownerManualBooking`    | boolean | Yes      | `true`                                                                                                                     |
 | `requireDeposit`        | boolean | No       | Same as single-job owner create. See [`mobile-owner-create-booking-deposit.md`](./mobile-owner-create-booking-deposit.md). |
-| `serviceLocationType`   | string  | Yes\*    | `"mobile"` \| `"shop"`                                                                                    |
-| `jobs`                  | array   | Yes      | 1…20 items                                                                                                |
+| `serviceLocationType`   | string  | Yes\*    | `"mobile"` \| `"shop"`                                                                                                     |
+| `jobs`                  | array   | Yes      | 1…20 items                                                                                                                 |
 
 \*Same location rules as parent contract.
 

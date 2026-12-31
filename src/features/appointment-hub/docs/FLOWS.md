@@ -193,6 +193,19 @@ Public self-serve booking checkout is a different path (`booking_checkout`). The
 
 ---
 
+## Approve a request with deposits
+
+Public request appointments still skip checkout. After `PATCH` approve:
+
+1. Status becomes **confirmed**.
+2. If payments and deposits are on, and Pro + Stripe Connect are ready, `attachApprovedRequestDeposit` writes the shop deposit onto `booking_payments` (`awaiting_payment`, required = deposit cents).
+3. Customer email and SMS reuse the owner-deposit copy: **A deposit is required**, **Pay deposit**, hub link.
+4. Hub shows **Confirmed** with **Pay deposit**. After pay, the existing hub deposit Checkout path marks it paid.
+
+If deposits are off, or Stripe is not ready, approval still confirms and sends the normal request-approved messages. Request deposit from appointment details stays parked.
+
+---
+
 ## Pay deposit
 
 `POST /api/public/appointment-hub/checkout` body: `{ code }`.

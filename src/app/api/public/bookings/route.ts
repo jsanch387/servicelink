@@ -95,7 +95,6 @@ import {
   sendAvailabilityBookingCustomerConfirmationEmail,
   type AvailabilityBookingEmailJob,
   type AvailabilityBookingNotificationPayload,
-  type AvailabilityBookingPaymentSummary,
 } from '@/features/email';
 import {
   buildBookingConfirmedSms,
@@ -107,6 +106,7 @@ import type { BookingDiscountSnapshot } from '@/features/marketing/server/bookin
 import { promoDiscountResolveErrorMessage } from '@/features/marketing/utils/promoDiscountResolveErrorMessage';
 import { normalizeEnteredPromoCode } from '@/features/marketing/server/resolveBookingPromoDiscountSnapshot';
 import { prepareOwnerCreateDeposit } from '@/features/availability/booking/server/prepareOwnerCreateDeposit';
+import { ownerDepositPaymentSummary } from '@/features/availability/booking/utils/ownerDepositPaymentSummary';
 import {
   quotePublicBookingSalesTax,
   salesTaxEmailLine,
@@ -139,32 +139,6 @@ function publicBookingStoredTax(args: {
         ? args.paySettings.tax_rate_bps
         : 0,
   });
-}
-
-function ownerDepositPaymentSummary(input: {
-  depositCents: number;
-  totalCents: number;
-  currency: string;
-}): AvailabilityBookingPaymentSummary {
-  const currency = /^[a-z]{3}$/.test(input.currency.trim().toLowerCase())
-    ? input.currency.trim().toLowerCase()
-    : 'usd';
-  const fmt = (cents: number) =>
-    new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency.toUpperCase(),
-    }).format(Math.max(0, cents) / 100);
-  return {
-    title: 'Payment',
-    rows: [
-      { label: 'Deposit due', value: fmt(input.depositCents) },
-      {
-        label: 'Due at visit',
-        value: fmt(Math.max(0, input.totalCents - input.depositCents)),
-      },
-    ],
-    note: 'Pay the deposit to hold this appointment.',
-  };
 }
 
 function ownerDepositInsert(
