@@ -2,6 +2,7 @@
 
 import { useOwnerTestGuidePhase } from '@/features/onboarding-v3/ownerTestGuide';
 import { calendarAssigneeLabel } from '../utils/bookingAssigneeBoardLabel';
+import { bookingDepositStatusLabel } from '../utils/bookingDepositDisplay';
 import { formatMinutesLabel } from './dateUtils';
 import { eventChipClass } from './eventStyles';
 import { DAY_END_HOUR } from './timeGrid';
@@ -42,9 +43,13 @@ export function CalendarEventBlock({
   const assignee = calendarAssigneeLabel(event.assigneeLabel);
   const title =
     compact && assignee ? `${event.title} · ${assignee}` : event.title;
-  const meta = assignee
+  const depositLabel = bookingDepositStatusLabel(event.booking?.payment);
+  const timeAndAssignee = assignee
     ? `${formatMinutesLabel(event.startMin)} · ${assignee}`
     : formatMinutesLabel(event.startMin);
+  const meta = depositLabel
+    ? `${timeAndAssignee} · ${depositLabel}`
+    : timeAndAssignee;
 
   return (
     <button
@@ -53,7 +58,7 @@ export function CalendarEventBlock({
       onClick={onSelect}
       className={`absolute overflow-hidden rounded-[4px] px-2 text-left ${
         compact ? 'py-1' : 'py-1.5'
-      } ${eventChipClass(event.status, event.kind)} ${
+      } ${eventChipClass(event.status, event.kind, event.booking?.payment)} ${
         clickable ? 'cursor-pointer hover:brightness-110' : 'cursor-default'
       }`}
       style={{

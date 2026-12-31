@@ -254,6 +254,8 @@ export const API_ROUTES = {
   ASSISTANT_REVIEW_LINKS: '/api/assistant/review-links',
   /** Shop bookings list (owner or active member). */
   AVAILABILITY_BOOKINGS: '/api/availability/bookings',
+  availabilityBooking: (bookingId: string) =>
+    `/api/availability/bookings/${encodeURIComponent(bookingId.trim())}`,
   /** Owner + active teammates who can be assigned to a booking. */
   AVAILABILITY_BOOKING_ASSIGNEES: '/api/availability/bookings/assignees',
   /** Set or clear the worker on a booking. */

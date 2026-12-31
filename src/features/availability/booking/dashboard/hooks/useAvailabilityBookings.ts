@@ -290,13 +290,17 @@ export function useAvailabilityBookings() {
   const updateBookingStatus = useCallback(
     async (
       id: string,
-      status: StatusUpdate
+      status: StatusUpdate,
+      depositResolution?: 'refund' | 'keep'
     ): Promise<{ success: boolean; error?: string }> => {
       try {
-        const res = await fetch(`${API_URL}/${id}`, {
+        const res = await fetch(API_ROUTES.availabilityBooking(id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status }),
+          body: JSON.stringify(
+            depositResolution ? { status, depositResolution } : { status }
+          ),
+          signal: AbortSignal.timeout(30000),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -348,11 +352,14 @@ export function useAvailabilityBookings() {
           };
         }
 
-        const res = await fetch(`${API_URL}/${id}/actions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
+        const res = await fetch(
+          `${API_ROUTES.availabilityBooking(id)}/actions`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }
+        );
         const json = (await res.json()) as {
           success?: boolean;
           error?: string;
@@ -414,7 +421,7 @@ export function useAvailabilityBookings() {
       startTime: string
     ): Promise<RescheduleBookingResult> => {
       try {
-        const res = await fetch(`${API_URL}/${id}`, {
+        const res = await fetch(API_ROUTES.availabilityBooking(id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -483,7 +490,9 @@ export function useAvailabilityBookings() {
   const deleteBooking = useCallback(
     async (id: string): Promise<{ success: boolean; error?: string }> => {
       try {
-        const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        const res = await fetch(API_ROUTES.availabilityBooking(id), {
+          method: 'DELETE',
+        });
         const json = (await res.json().catch(() => ({}))) as {
           success?: boolean;
           error?: string;

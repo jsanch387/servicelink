@@ -159,6 +159,7 @@ See **[`src/features/cron/docs/README.md`](../../../cron/docs/README.md)** for w
 | Blocked slots hook                                               | `features/availability/booking/hooks/usePublicBlockedSlots.ts`                                                           |
 | Calendar time-off overlay                                        | `features/availability/booking/dashboard/calendar/BookingsCalendar.tsx`                                                  |
 | Create booking (server)                                          | `features/availability/services/bookingService.ts` (`createBooking`, `listBookingsForBusiness`, `updateBookingStatus`)   |
+| Customer appointment hub                                         | [`src/features/appointment-hub/docs/FLOWS.md`](../../appointment-hub/docs/FLOWS.md) — `/a/{code}`                        |
 | Day-before reminders                                             | `booking/server/reminders` + cron feature                                                                                |
 | Business service location (mobile/shop/both)                     | `business_profiles` columns + [serviceLocation.md](../../business-profile/docs/serviceLocation.md)                       |
 

@@ -6,6 +6,7 @@ import {
   CalendarDaysIcon,
   ChatBubbleLeftIcon,
   PhoneIcon,
+  ReceiptPercentIcon,
 } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -17,8 +18,6 @@ import { AppointmentHubReviewCard } from './AppointmentHubReviewCard';
 import { AppointmentHubServicesCard } from './AppointmentHubServicesCard';
 import { downloadAppointmentHubCalendar } from '../utils/downloadAppointmentHubCalendar';
 import { formatAppointmentHubMoney } from '../utils/formatAppointmentHubDisplay';
-import { AppointmentHubPreviewBar } from './AppointmentHubPreviewBar';
-import type { AppointmentHubPreviewState } from '../types';
 
 const PRIMARY_BUTTON =
   '!bg-[#141210] !text-white hover:!bg-black focus-visible:ring-[#141210]/30 focus-visible:ring-offset-[#f2f0eb]';
@@ -36,14 +35,10 @@ export function AppointmentHubPage({
   model,
   view,
   hubCode,
-  previewCode,
-  previewState,
 }: {
   model: AppointmentHubModel;
   view: AppointmentHubView;
   hubCode: string;
-  previewCode?: string | null;
-  previewState?: AppointmentHubPreviewState | null;
 }) {
   const tel = usPhoneTelHref(model.businessPhone);
   const sms = tel ? tel.replace(/^tel:/, 'sms:') : null;
@@ -70,11 +65,7 @@ export function AppointmentHubPage({
   };
 
   return (
-    <main
-      className={`min-h-screen bg-[#f2f0eb] px-4 pt-6 text-[#0f0f0f] ${
-        previewCode ? 'pb-48' : 'pb-16'
-      }`}
-    >
+    <main className="min-h-screen bg-[#f2f0eb] px-4 pt-6 pb-16 text-[#0f0f0f]">
       <div className="mx-auto flex w-full max-w-[500px] flex-col">
         <header className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -124,7 +115,11 @@ export function AppointmentHubPage({
         </p>
 
         {view.showSteps ? (
-          <ol className="mt-5 grid grid-cols-4 gap-2">
+          <ol
+            className={`mt-5 grid gap-2 ${
+              view.steps.length === 3 ? 'grid-cols-3' : 'grid-cols-4'
+            }`}
+          >
             {view.steps.map(step => (
               <li key={step.id}>
                 <span
@@ -157,14 +152,9 @@ export function AppointmentHubPage({
 
         {view.showReview ? (
           <AppointmentHubReviewCard
-            businessName={model.businessName}
             reviewKind={view.reviewKind}
             reviewSubmitted={model.reviewSubmitted}
             hubCode={hubCode}
-            previewOnly={
-              hubCode.trim().toLowerCase() === 'preview' ||
-              Boolean(previewState)
-            }
           />
         ) : null}
 
@@ -182,13 +172,7 @@ export function AppointmentHubPage({
                 {view.primaryAction.label}
               </Button>
             ) : view.primaryAction.kind === 'pay' ? (
-              <AppointmentHubPayDepositButton
-                hubCode={hubCode}
-                previewOnly={
-                  hubCode.trim().toLowerCase() === 'preview' ||
-                  Boolean(previewState)
-                }
-              />
+              <AppointmentHubPayDepositButton hubCode={hubCode} />
             ) : (
               <Button
                 type="button"
@@ -206,21 +190,7 @@ export function AppointmentHubPage({
         <AppointmentHubDetailsCard model={model} />
         <AppointmentHubServicesCard model={model} closed={closed} />
 
-        {view.showCalendar ? (
-          <Button
-            type="button"
-            variant="solid"
-            size="lg"
-            fullWidth
-            className={`mt-3 ${PRIMARY_BUTTON}`}
-            onClick={addToCalendar}
-            icon={<CalendarDaysIcon className="h-5 w-5" aria-hidden />}
-          >
-            Add to calendar
-          </Button>
-        ) : null}
-
-        {view.secondaryAction?.kind === 'calendar' ? (
+        {view.showCalendar || view.secondaryAction?.kind === 'calendar' ? (
           <Button
             type="button"
             variant="outline"
@@ -230,7 +200,7 @@ export function AppointmentHubPage({
             onClick={addToCalendar}
             icon={<CalendarDaysIcon className="h-5 w-5" aria-hidden />}
           >
-            {view.secondaryAction.label}
+            Add to calendar
           </Button>
         ) : null}
 
@@ -244,13 +214,17 @@ export function AppointmentHubPage({
         ) : null}
 
         {view.footerAction?.kind === 'receipt' ? (
-          <button
+          <Button
             type="button"
-            className="mt-5 min-h-11 cursor-pointer text-center text-[14px] font-medium text-[#555250]"
+            variant="outline"
+            size="lg"
+            fullWidth
+            className={`mt-3 ${SECONDARY_BUTTON}`}
             onClick={() => setReceiptOpen(true)}
+            icon={<ReceiptPercentIcon className="h-5 w-5" aria-hidden />}
           >
             {view.footerAction.label}
-          </button>
+          </Button>
         ) : view.footerAction?.href ? (
           <Link
             href={view.footerAction.href}
@@ -269,12 +243,6 @@ export function AppointmentHubPage({
         open={receiptOpen}
         onClose={() => setReceiptOpen(false)}
       />
-      {previewCode ? (
-        <AppointmentHubPreviewBar
-          code={previewCode}
-          active={previewState ?? null}
-        />
-      ) : null}
     </main>
   );
 }

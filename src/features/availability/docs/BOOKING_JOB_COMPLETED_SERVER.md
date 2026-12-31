@@ -11,16 +11,17 @@ Phase 1 covers the mobile **Complete** sheet flow:
 1. Owner adds session fees and collects balance (cash / payment app / other — not Tap to Pay yet).
 2. Mobile sends `POST /api/availability/bookings/{id}/actions` with `action: "job_completed"`.
 3. Server persists fees, payment summary, invoice snapshot, and marks booking completed.
-4. Customer receives **one** notification (SMS first, email fallback) with link to `/i/{invoicePublicToken}`.
+4. Customer receives completion SMS and/or email (both when both contacts exist) with the appointment hub link `/a/{code}`. Falls back to the receipt URL if the hub link cannot be built.
 
 ## Entry points
 
-| Path                                            | Handler                                                             | Invoice?                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| Mobile `POST …/actions` `job_completed`         | `handleJobCompletedAction.ts` → `persistJobCompletedTransaction.ts` | **Yes**                                     |
-| Web `PATCH …/bookings/{id}` `status: completed` | `completeBookingWithSideEffects.ts`                                 | **No** (legacy thank-you / review SMS only) |
+| Path                                                   | Handler                                                             | Invoice?                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------- |
+| Mobile `POST …/actions` `job_completed`                | `handleJobCompletedAction.ts` → `persistJobCompletedTransaction.ts` | **Yes**                                |
+| Web dashboard Complete (`job_completed`)               | Same `handleJobCompletedAction.ts` path                             | **Yes**                                |
+| Legacy web `PATCH …/bookings/{id}` `status: completed` | `completeBookingWithSideEffects.ts`                                 | **No** (legacy review-invite delivery) |
 
-Mobile and web completion are **not** identical today. Web dashboard Complete does not create `booking_invoices` rows or send invoice links. Mobile must use the actions endpoint per the contract.
+Dashboard Complete and mobile Complete share the actions endpoint. The leftover PATCH `status: completed` path skips invoice creation.
 
 ## Preconditions (mobile)
 
@@ -37,7 +38,7 @@ Mobile and web completion are **not** identical today. Web dashboard Complete do
 3. Insert `booking_invoices` (immutable snapshot + `public_token`)
 4. Mark booking `job_status` + `status` = `completed`
 5. Best-effort maintenance side effect
-6. Customer receipt notification with invoice URL (SMS and/or email from available contacts)
+6. Customer completion notification with the appointment hub URL (SMS and/or email). Falls back to the invoice URL if the hub link cannot be built.
 
 Invoice insert runs **before** booking completion so a failed invoice write does not leave a completed booking without a receipt.
 
@@ -51,7 +52,9 @@ Token is opaque (64-char hex). Page is `noindex`. Snapshot JSON is the display s
 
 ## Review CTA
 
-Review invite row is created internally via `ensureReviewInviteRecordIfEligible.ts` during persist. Review URL is embedded in the invoice snapshot — mobile must **not** call a separate review-invite POST.
+Review invite row is created internally via `ensureReviewInviteRecordIfEligible.ts` during persist. The review URL is embedded in the invoice snapshot. Completion email/SMS send the hub link; the customer can leave a review on `/a/{code}`. Mobile must **not** call a separate review-invite POST.
+
+Hub docs: [`src/features/appointment-hub/docs/FLOWS.md`](../../appointment-hub/docs/FLOWS.md).
 
 ## Tap to Pay (Phase 2)
 

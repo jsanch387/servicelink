@@ -13,6 +13,10 @@ import {
   mapBookingRowToDisplay,
   type BookingRow,
 } from '../dashboard/utils/mapBookingRowToDisplay';
+import {
+  BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+  selectWithOptionalRefundColumns,
+} from './bookingPaymentRefundColumns';
 
 export async function hydrateBookingRowsForDisplay(
   supabase: SupabaseClient<Database>,
@@ -33,10 +37,14 @@ export async function hydrateBookingRowsForDisplay(
       total_amount_cents: number | null;
       paid_online_amount_cents: number | null;
       remaining_amount_cents: number | null;
+      required_online_amount_cents?: number | null;
       tip_cents?: number | null;
       session_payment_amount_cents?: number | null;
       session_fees_total_cents?: number | null;
       session_discounts_total_cents?: number | null;
+      deposit_resolution?: string | null;
+      refunded_amount_cents?: number | null;
+      refund_status?: string | null;
     }
   >();
   const closeoutByBookingId = new Map<string, BookingCloseoutDisplay>();
@@ -53,13 +61,21 @@ export async function hydrateBookingRowsForDisplay(
   if (bookingIds.length > 0) {
     // Payment rows are owner-only under RLS. Read them with the service role
     // so the amount due includes sales tax for whoever can see the booking.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: paymentRows } = await (createSupabaseAdminClient() as any)
-      .from('booking_payments')
-      .select(
-        'booking_id, payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents'
-      )
-      .in('booking_id', bookingIds);
+    const { data: paymentRows, error: paymentError } =
+      await selectWithOptionalRefundColumns({
+        columns:
+          'booking_id, payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, required_online_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents',
+        refundColumns: BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+        select: columns =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (createSupabaseAdminClient() as any)
+            .from('booking_payments')
+            .select(columns)
+            .in('booking_id', bookingIds),
+      });
+    if (paymentError) {
+      console.error('[bookings] load payment rows failed', paymentError);
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: feeRows } = await (createSupabaseAdminClient() as any)
       .from('booking_session_fee_lines')
@@ -74,12 +90,16 @@ export async function hydrateBookingRowsForDisplay(
       total_amount_cents: number | null;
       paid_online_amount_cents: number | null;
       remaining_amount_cents: number | null;
+      required_online_amount_cents?: number | null;
       tax_cents?: number | null;
       tax_rate_bps?: number | null;
       tip_cents?: number | null;
       session_payment_amount_cents?: number | null;
       session_fees_total_cents?: number | null;
       session_discounts_total_cents?: number | null;
+      deposit_resolution?: string | null;
+      refunded_amount_cents?: number | null;
+      refund_status?: string | null;
     }>;
 
     for (const payment of normalized) {
@@ -158,19 +178,28 @@ export async function hydrateBookingRowsForDisplay(
       payment
     );
     if (!paidInvoiceBookingIds.has(row.id)) return withPayment;
+    if (!withPayment.payment) {
+      return {
+        ...withPayment,
+        payment: {
+          paymentStatus: 'paid_full',
+          paymentMethodSelected: 'none',
+          currency: 'usd',
+          totalAmountCents: 0,
+          paidOnlineAmountCents: 0,
+          remainingAmountCents: 0,
+          requiredOnlineAmountCents: 0,
+          collectedAtVisitCents: 0,
+          taxCents: 0,
+          taxRateBps: 0,
+        },
+      };
+    }
     return {
       ...withPayment,
       payment: {
-        paymentStatus: withPayment.payment?.paymentStatus ?? 'paid_full',
-        paymentMethodSelected:
-          withPayment.payment?.paymentMethodSelected ?? 'none',
-        currency: withPayment.payment?.currency ?? 'usd',
-        totalAmountCents: withPayment.payment?.totalAmountCents ?? 0,
-        paidOnlineAmountCents: withPayment.payment?.paidOnlineAmountCents ?? 0,
+        ...withPayment.payment,
         remainingAmountCents: 0,
-        collectedAtVisitCents: withPayment.payment?.collectedAtVisitCents ?? 0,
-        taxCents: withPayment.payment?.taxCents ?? 0,
-        taxRateBps: withPayment.payment?.taxRateBps ?? 0,
       },
     };
   });

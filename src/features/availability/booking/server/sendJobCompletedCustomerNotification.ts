@@ -14,6 +14,7 @@ import { loadCustomerSmsOptIn } from '@/features/customer-management/server/load
 import type { NotifyChannelOutcome } from '@/features/reviews/server/createReviewInviteIfEligible';
 import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { buildCustomerInvoiceUrl } from './buildInvoiceSnapshot';
 import {
   buildJobCompletedTrace,
@@ -26,6 +27,7 @@ export interface JobCompletedNotificationInput {
   admin: SupabaseClient<Database>;
   businessId: string;
   bookingId: string;
+  visitId: string;
   customerId: string | null;
   customerPhone: string | null;
   customerEmail: string | null;
@@ -68,6 +70,11 @@ export async function sendJobCompletedCustomerNotification(
     publicToken: input.invoicePublicToken,
     shortCode: input.invoiceShortCode,
   });
+  const hubUrl = await resolveAppointmentHubUrl(input.admin, {
+    visitId: input.visitId.trim() || input.bookingId,
+    businessId: input.businessId,
+  });
+  const appointmentUrl = hubUrl || invoiceUrl;
   const businessName = input.businessName.trim() || 'Your provider';
   const trace = buildJobCompletedTrace({
     requestId: input.requestId ?? input.bookingId,
@@ -82,6 +89,7 @@ export async function sendJobCompletedCustomerNotification(
     if (!phone) {
       logJobCompletedStage(trace, 'notify_sms', {
         invoiceUrl,
+        hubUrl,
         skipped: true,
         reason: 'no_phone',
       });
@@ -92,6 +100,7 @@ export async function sendJobCompletedCustomerNotification(
     if (!optedIn) {
       logJobCompletedStage(trace, 'notify_sms', {
         invoiceUrl,
+        hubUrl,
         skipped: true,
         reason: 'sms_opt_out',
       });
@@ -100,6 +109,8 @@ export async function sendJobCompletedCustomerNotification(
 
     logJobCompletedStage(trace, 'notify_sms', {
       invoiceUrl,
+      hubUrl,
+      appointmentUrl,
       invoicePublicToken: input.invoicePublicToken,
       toPhone: maskPhoneForLog(phone),
       includeReviewHint: input.includeReviewHint,
@@ -114,7 +125,7 @@ export async function sendJobCompletedCustomerNotification(
       to: phone,
       message: buildJobCompletedInvoiceSms({
         businessName,
-        invoiceUrl,
+        appointmentUrl,
         includeReviewHint: input.includeReviewHint,
       }),
       dedupeKey: `${input.bookingId}:job_completed`,
@@ -124,6 +135,7 @@ export async function sendJobCompletedCustomerNotification(
     if (smsResult.sent) {
       logJobCompletedStage(trace, 'notify_sms', {
         invoiceUrl,
+        hubUrl,
         sent: true,
         messageId: smsResult.messageId,
       });
@@ -132,6 +144,7 @@ export async function sendJobCompletedCustomerNotification(
 
     logJobCompletedStage(trace, 'notify_sms', {
       invoiceUrl,
+      hubUrl,
       sent: false,
       reason: smsResult.reason,
     });
@@ -145,6 +158,8 @@ export async function sendJobCompletedCustomerNotification(
 
     logJobCompletedStage(trace, 'notify_email', {
       invoiceUrl,
+      hubUrl,
+      appointmentUrl,
       toEmail: maskEmailForLog(recipient),
       includeReviewHint: input.includeReviewHint,
     });
@@ -153,6 +168,7 @@ export async function sendJobCompletedCustomerNotification(
       businessName,
       customerName: input.customerName,
       invoiceUrl,
+      hubUrl,
       includeReviewHint: input.includeReviewHint,
       serviceName: input.serviceName,
       scheduledDate: input.scheduledDate,

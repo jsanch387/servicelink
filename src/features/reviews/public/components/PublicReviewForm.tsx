@@ -20,8 +20,6 @@ export type PublicReviewFormProps = {
   serviceName: string;
   /** e.g. "Monday, June 15, 2026 · 9:30 AM" */
   visitLine?: string;
-  /** First name for greeting; falls back to "there". */
-  customerGreetingName?: string;
   onSubmitted?: () => void;
 };
 
@@ -30,7 +28,6 @@ export function PublicReviewForm({
   businessName,
   serviceName,
   visitLine,
-  customerGreetingName,
   onSubmitted,
 }: PublicReviewFormProps) {
   const [rating, setRating] = useState<number | null>(null);
@@ -39,12 +36,7 @@ export function PublicReviewForm({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const greeting = customerGreetingName?.trim() || 'there';
-  const intro = reviewFormIntro({
-    greetingName: greeting,
-    businessName,
-    serviceName,
-  });
+  const intro = reviewFormIntro({ businessName });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

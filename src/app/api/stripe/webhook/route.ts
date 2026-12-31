@@ -79,6 +79,7 @@ import { syncProfileFromSubscriptionUpdated } from '@/features/pricing/server/sy
 import { applyPlatformProCheckoutSessionCompleted } from '@/features/pricing/server/applyPlatformProCheckoutSessionCompleted';
 import { subscriptionIsScheduledCancelWithoutRenewal } from '@/features/pricing/utils/subscriptionScheduledCancel';
 import { applyAppointmentHubDepositCheckoutCompleted } from '@/features/appointment-hub/server/applyAppointmentHubDepositCheckoutCompleted';
+import { applyBookingDepositRefundWebhook } from '@/features/availability/booking/server/applyBookingDepositRefundWebhook';
 import { applyCustomerInvoiceCheckoutCompleted } from '@/features/invoices/server/applyCustomerInvoiceCheckoutCompleted';
 import { applyWalkUpPaymentCheckoutCompleted } from '@/features/payments/walk-up/applyWalkUpPaymentCheckoutCompleted';
 import { applyWalkUpPaymentCheckoutExpired } from '@/features/payments/walk-up/applyWalkUpPaymentCheckoutExpired';
@@ -910,6 +911,10 @@ export async function POST(request: NextRequest) {
         deposit_type: bookingPayload.depositType,
         deposit_value: bookingPayload.depositValue,
         last_checkout_session_id: session.id,
+        stripe_payment_intent_id:
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : null,
         paid_at: new Date().toISOString(),
       });
       logBookingCheckoutStage('booking_payment.inserted', {
@@ -1785,6 +1790,56 @@ export async function POST(request: NextRequest) {
         { eventId: event.id }
       );
     }
+  }
+
+  if (
+    event.type === 'charge.refunded' ||
+    event.type === 'refund.updated' ||
+    event.type === 'refund.failed'
+  ) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase as any).from('stripe_webhook_events').insert({
+        event_id: event.id,
+        event_type: event.type,
+        processed_at: new Date().toISOString(),
+      });
+    } catch (insertError: unknown) {
+      const code = (insertError as { code?: string })?.code;
+      if (code === '23505') {
+        return NextResponse.json({ received: true }, { status: 200 });
+      }
+      console.error('Stripe webhook idempotency insert error:', insertError);
+      return NextResponse.json(
+        { error: 'Idempotency check failed' },
+        { status: 500 }
+      );
+    }
+
+    const stripeAccountId =
+      typeof event.account === 'string' ? event.account.trim() : '';
+    try {
+      if (event.type === 'charge.refunded') {
+        await applyBookingDepositRefundWebhook(supabase, {
+          eventId: event.id,
+          stripeAccountId,
+          charge: event.data.object as Stripe.Charge,
+        });
+      } else {
+        await applyBookingDepositRefundWebhook(supabase, {
+          eventId: event.id,
+          stripeAccountId,
+          refund: event.data.object as Stripe.Refund,
+        });
+      }
+    } catch (refundError) {
+      console.error('[booking-refund] webhook failed', refundError);
+      return NextResponse.json(
+        { error: 'Refund update failed' },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ received: true }, { status: 200 });
   }
 
   return NextResponse.json({ received: true }, { status: 200 });

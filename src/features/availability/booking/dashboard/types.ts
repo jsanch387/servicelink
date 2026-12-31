@@ -57,6 +57,8 @@ export interface BookingPaymentSummaryDisplay {
   totalAmountCents: number;
   paidOnlineAmountCents: number;
   remainingAmountCents: number;
+  /** Online deposit requested for this visit. Zero or omitted means none. */
+  requiredOnlineAmountCents?: number;
   /**
    * Door payment, tip included. Zero or omitted means nothing was collected
    * at the visit.
@@ -65,6 +67,10 @@ export interface BookingPaymentSummaryDisplay {
   /** Frozen tax on this job. Zero or omitted means the price had no tax. */
   taxCents?: number;
   taxRateBps?: number;
+  /** Owner cancel outcome for a collected online payment. */
+  depositResolution?: 'refunded' | 'kept' | null;
+  refundedAmountCents?: number;
+  refundStatus?: 'pending' | 'succeeded' | 'failed' | null;
 }
 
 export interface AvailabilityBookingDisplay {

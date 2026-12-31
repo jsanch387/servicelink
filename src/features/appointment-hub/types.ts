@@ -1,21 +1,3 @@
-export const APPOINTMENT_HUB_PREVIEW_STATES = [
-  'requested',
-  'confirmed',
-  'deposit_due',
-  'deposit_paid',
-  'on_the_way',
-  'in_progress',
-  'finished',
-  'complete',
-  'complete_google',
-  'complete_due',
-  'complete_balance',
-  'cancelled',
-] as const;
-
-export type AppointmentHubPreviewState =
-  (typeof APPOINTMENT_HUB_PREVIEW_STATES)[number];
-
 export type AppointmentHubBookingStatus =
   | 'requested'
   | 'confirmed'
@@ -69,6 +51,8 @@ export interface AppointmentHubPayment {
   statusLabel: string;
   note: string | null;
   methodLabel: string | null;
+  depositResolution?: 'refunded' | 'kept' | null;
+  refundStatus?: 'pending' | 'succeeded' | 'failed' | null;
 }
 
 export interface AppointmentHubModel {

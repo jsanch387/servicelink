@@ -45,6 +45,12 @@ describe('notificationMinimalDisplayTitle', () => {
     ).toBe('Invoice paid');
   });
 
+  it('appointment deposit paid is not a generic payment', () => {
+    expect(
+      notificationMinimalDisplayTitle('appointment_deposit_paid', 'booking', '')
+    ).toBe('Deposit paid');
+  });
+
   it('generic payment-ish blob', () => {
     expect(
       notificationMinimalDisplayTitle('billing', 'deposit_received', '')

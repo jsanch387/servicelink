@@ -11,17 +11,13 @@ const PRIMARY_BUTTON =
   '!bg-[#141210] !text-white hover:!bg-black focus-visible:ring-[#141210]/30 focus-visible:ring-offset-[#f2f0eb]';
 
 export function AppointmentHubReviewCard({
-  businessName,
   reviewKind,
   reviewSubmitted,
   hubCode,
-  previewOnly,
 }: {
-  businessName: string;
   reviewKind: 'servicelink' | 'google' | null;
   reviewSubmitted: boolean;
   hubCode: string;
-  previewOnly: boolean;
 }) {
   const [rating, setRating] = useState<number | null>(null);
   const [hoverRating, setHoverRating] = useState<number | null>(null);
@@ -35,7 +31,7 @@ export function AppointmentHubReviewCard({
       <section className={`mt-5 ${CARD}`}>
         <p className="text-center text-[15px] font-semibold">How did we do?</p>
         <p className="mt-1 text-center text-[13px] text-[#888480]">
-          Your review helps {businessName} grow.
+          We’d love to hear how it went.
         </p>
       </section>
     );
@@ -44,10 +40,9 @@ export function AppointmentHubReviewCard({
   if (submitted) {
     return (
       <section className={`mt-5 ${CARD}`}>
-        <p className="text-center text-[15px] font-semibold">Thank you</p>
+        <p className="text-center text-[15px] font-semibold">Thank you!</p>
         <p className="mt-1 text-center text-[13px] text-[#888480]">
-          We got your review. It really helps{' '}
-          {businessName.trim() || 'the shop'}.
+          Your review has been received.
         </p>
       </section>
     );
@@ -57,11 +52,6 @@ export function AppointmentHubReviewCard({
     setError(null);
     if (rating === null) {
       setError('Pick a star rating so we know how we did.');
-      return;
-    }
-
-    if (previewOnly) {
-      setSubmitted(true);
       return;
     }
 
@@ -92,7 +82,7 @@ export function AppointmentHubReviewCard({
     <section className={`mt-5 ${CARD}`}>
       <p className="text-center text-[15px] font-semibold">How did we do?</p>
       <p className="mt-1 text-center text-[13px] text-[#888480]">
-        Your review helps {businessName} grow.
+        We’d love to hear how it went.
       </p>
       <div className="mt-3">
         <PublicReviewStarInput

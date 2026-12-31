@@ -125,6 +125,8 @@ describe('buildAvailabilityBookingEmailHtml — booking + payments', () => {
     );
     expect(customerHtml).toContain(`href="${hubUrl}"`);
     expect(customerHtml).toContain('View appointment');
+    expect(customerHtml).toContain('style="margin:24px 0 0 0;"');
+    expect(customerHtml).toContain('display:block');
     expect(ownerHtml).not.toContain(hubUrl);
     expect(ownerHtml).toContain('View in dashboard');
   });
@@ -495,6 +497,35 @@ describe('buildAvailabilityBookingEmailHtml — service location', () => {
     expect(ownerHtml).toContain('+1 (512) 555-1234');
     expect(ownerHtml).toContain('When &amp; where');
     expect(ownerHtml).toContain('2 jobs');
+  });
+
+  it('uses singular job copy for a one-job appointment email', () => {
+    const payload = {
+      ...basePayload(),
+      createdByOwner: true,
+      jobs: [
+        {
+          serviceName: 'Full detail',
+          servicePriceCents: 150_00,
+          durationMinutes: 120,
+          totalPriceCents: 150_00,
+        },
+      ],
+    };
+
+    const ownerHtml = buildAvailabilityBookingEmailHtml(payload, {
+      audience: 'owner',
+      dashboardBookingsUrl: 'https://example.com/bookings',
+    });
+    expect(ownerHtml).toContain('1 job');
+    expect(ownerHtml).not.toContain('1 jobs');
+
+    const customerHtml = buildAvailabilityBookingEmailHtml(payload, {
+      audience: 'customer',
+      businessName: 'Acme Detail',
+    });
+    expect(customerHtml).toContain('Acme Detail · 1 job');
+    expect(customerHtml).not.toContain('1 jobs');
   });
 
   it('spaces every section evenly including service address', () => {

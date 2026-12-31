@@ -9,20 +9,14 @@ const PRIMARY_BUTTON =
 
 export function AppointmentHubPayDepositButton({
   hubCode,
-  previewOnly,
 }: {
   hubCode: string;
-  previewOnly: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const pay = async () => {
     if (busy) return;
-    if (previewOnly) {
-      setError('Preview only. Checkout is off on this page.');
-      return;
-    }
 
     setBusy(true);
     setError(null);

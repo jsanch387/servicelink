@@ -475,7 +475,7 @@ export async function ensureMembershipInitialBooking(
   };
   const hubUrl = await resolveAppointmentHubUrl(supabase, {
     visitId: bookingId,
-    businessId: biz.id,
+    businessId: membership.business_id,
   });
   if (hubUrl) emailPayload.hubUrl = hubUrl;
 

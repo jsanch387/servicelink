@@ -27,6 +27,9 @@ Select **all** of these on the destination whose URL is `https://myservicelink.a
 | `payment_intent.canceled`       | **Yes**  | Create-payment Tap to Pay → canceled                                                                                                                                  |
 | `payment_intent.payment_failed` | **Yes**  | Create-payment Tap to Pay → failed                                                                                                                                    |
 | `charge.updated`                | **Yes**  | Booking Tap to Pay: store `session_stripe_fee_cents` once the balance-transaction fee exists                                                                          |
+| `charge.refunded`               | **Yes**  | Booking deposit refund: mark `booking_payments` refunded, including Dashboard refunds                                                                                 |
+| `refund.updated`                | **Yes**  | Booking deposit refund status: pending → succeeded or failed                                                                                                          |
+| `refund.failed`                 | **Yes**  | Booking deposit refund failed after it was pending                                                                                                                    |
 | `invoice.paid`                  | **Yes**  | Membership renewal: ledger + customer receipt. First Checkout invoice is skipped for the receipt (`subscription_create`)                                              |
 | `invoice.payment_failed`        | **Yes**  | Membership dunning email + `last_payment_failed_at`                                                                                                                   |
 | `customer.subscription.updated` | **Yes**  | Membership period sync + next-visit email/SMS + owner nudge                                                                                                           |
@@ -54,7 +57,10 @@ Handler is one route. It branches on `event.type`, then on Stripe `metadata.kind
 - Metadata: `kind = appointment_hub_deposit`
 - **Needs:** `checkout.session.completed`
 - **Needs:** `checkout.session.async_payment_succeeded` for delayed methods
+- **Needs:** `charge.refunded`, `refund.updated`, `refund.failed` after an owner refunds a deposit
 - Updates the existing `booking_payments` row. Does not create a booking. Amount must match the deposit still due. `/a/{code}?session_id=` also confirms on return if the webhook is late.
+- Stores `stripe_payment_intent_id` so a later owner cancel can refund the deposit.
+- If Checkout completes after the visit is cancelled, the deposit is refunded and the row is not marked paid.
 
 ### Customer invoice (card)
 
@@ -126,7 +132,7 @@ Handler is one route. It branches on `event.type`, then on Stripe `metadata.kind
 ### Payments → Transactions
 
 - Live Stripe list (`balanceTransactions.list` on the connected account)
-- **No webhook required** for charges, refunds, or payouts
+- Transactions still read Stripe live. Booking deposit refunds also need `charge.refunded`, `refund.updated`, and `refund.failed` so the visit record stays in sync.
 
 ---
 
@@ -153,7 +159,6 @@ These showed up on the Connect destination during the weekly renewal and are eas
 | `invoice.created` / `invoice.finalized` | We act on paid / payment_failed only                            |
 | `invoice.payment_succeeded`             | Prefer `invoice.paid` (handles `$0` and paid invoices)          |
 | `charge.succeeded`                      | Redundant with Checkout / PaymentIntent / invoice events        |
-| `charge.refunded`                       | Transactions list is live Stripe                                |
 | `payout.paid` / `payout.failed`         | Same                                                            |
 | `customer.subscription.trial_will_end`  | Platform Pro leftover; memberships have no trial                |
 

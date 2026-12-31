@@ -33,7 +33,3 @@ export function isAppointmentHubCode(raw: string): boolean {
   }
   return true;
 }
-
-export function isAppointmentHubPreviewCode(value: string): boolean {
-  return value.trim().toLowerCase() === 'preview';
-}

@@ -212,10 +212,17 @@ export function AvailabilityBookingsView({
     );
   };
 
-  const handleCancel = async (id: string) => {
+  const handleCancel = async (
+    id: string,
+    depositResolution?: 'refund' | 'keep'
+  ) => {
     setUpdateError(null);
     setUpdatingId(id);
-    const result = await updateBookingStatus(id, 'cancelled');
+    const result = await updateBookingStatus(
+      id,
+      'cancelled',
+      depositResolution
+    );
     setUpdatingId(null);
     if (!result.success) {
       const denying =

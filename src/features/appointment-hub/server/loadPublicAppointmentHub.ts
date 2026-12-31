@@ -14,6 +14,7 @@ import {
 } from '../utils/formatAppointmentHubDisplay';
 import { appointmentHubVehicleLines } from '../utils/groupAppointmentHubJobs';
 import { isAppointmentHubCode } from '../utils/appointmentHubCode';
+import { selectWithOptionalRefundColumns } from '@/features/availability/booking/server/bookingPaymentRefundColumns';
 import { loadAppointmentHubReview } from './loadAppointmentHubReview';
 import {
   appointmentHubJobsSubtotalCents,
@@ -59,6 +60,8 @@ type PaymentRow = {
   deposit_type: string | null;
   tax_cents: number | null;
   tip_cents: number | null;
+  deposit_resolution: string | null;
+  refund_status: string | null;
 };
 
 type CloseoutLineRow = {
@@ -206,12 +209,16 @@ export async function loadPublicAppointmentHub(
       )
       .eq('id', primary.business_id)
       .maybeSingle(),
-    db
-      .from('booking_payments')
-      .select(
-        'booking_id, payment_status, payment_method_selected, session_payment_method, total_amount_cents, remaining_amount_cents, required_online_amount_cents, paid_online_amount_cents, deposit_type, tax_cents, tip_cents'
-      )
-      .in('booking_id', bookingIds),
+    selectWithOptionalRefundColumns({
+      columns:
+        'booking_id, payment_status, payment_method_selected, session_payment_method, total_amount_cents, remaining_amount_cents, required_online_amount_cents, paid_online_amount_cents, deposit_type, tax_cents, tip_cents',
+      refundColumns: 'deposit_resolution, refund_status',
+      select: columns =>
+        db
+          .from('booking_payments')
+          .select(columns)
+          .in('booking_id', bookingIds),
+    }),
     db
       .from('booking_session_fee_lines')
       .select('kind, label, amount_cents, sort_order')
@@ -376,6 +383,17 @@ export async function loadPublicAppointmentHub(
       statusLabel: paymentCopy.statusLabel,
       note: paymentCopy.note,
       methodLabel,
+      depositResolution:
+        payments
+          .map(row => row.deposit_resolution)
+          .find(value => value === 'refunded' || value === 'kept') ?? null,
+      refundStatus:
+        payments
+          .map(row => row.refund_status)
+          .find(
+            value =>
+              value === 'pending' || value === 'succeeded' || value === 'failed'
+          ) ?? null,
     },
     receiptPath: receiptCode ? getPublicInvoiceShortPath(receiptCode) : null,
     invoicePath: unpaidInvoice?.short_code

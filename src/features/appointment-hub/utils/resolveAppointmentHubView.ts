@@ -18,6 +18,22 @@ function receiptAction(model: AppointmentHubModel): AppointmentHubAction {
   };
 }
 
+function cancelledDepositCopy(model: AppointmentHubModel): string {
+  if (model.payment.depositResolution === 'kept') {
+    return 'This visit is no longer scheduled. The deposit was kept.';
+  }
+  if (model.payment.depositResolution === 'refunded') {
+    if (model.payment.refundStatus === 'failed') {
+      return 'This visit is no longer scheduled. The deposit refund did not go through.';
+    }
+    if (model.payment.refundStatus === 'pending') {
+      return 'This visit is no longer scheduled. Your deposit refund is on the way.';
+    }
+    return 'This visit is no longer scheduled. Your deposit was refunded.';
+  }
+  return 'This visit is no longer scheduled.';
+}
+
 function depositDueCents(model: AppointmentHubModel): number {
   if (model.payment.depositCents <= 0) return 0;
   return Math.max(
@@ -29,7 +45,7 @@ function depositDueCents(model: AppointmentHubModel): number {
   );
 }
 
-function depositAction(model: AppointmentHubModel): AppointmentHubAction {
+function depositAction(): AppointmentHubAction {
   return {
     kind: 'pay',
     label: 'Pay deposit',
@@ -65,20 +81,25 @@ function visitWhen(model: AppointmentHubModel): string {
   return `${formatAppointmentHubDayTime(model.scheduledDate, model.startTime)}`;
 }
 
+type AppointmentHubStepId = 'booked' | 'on_the_way' | 'started' | 'done';
+
 function stepsFor(model: AppointmentHubModel): AppointmentHubView['steps'] {
-  const order = ['booked', 'on_the_way', 'started', 'done'] as const;
-  let current: (typeof order)[number] = 'booked';
+  const shopVisit = model.locationKind === 'shop';
+  const order: AppointmentHubStepId[] = shopVisit
+    ? ['booked', 'started', 'done']
+    : ['booked', 'on_the_way', 'started', 'done'];
+  let current: AppointmentHubStepId = 'booked';
 
   if (model.bookingStatus === 'completed' || model.jobStatus === 'completed') {
     current = 'done';
   } else if (model.workFinished || model.jobStatus === 'in_progress') {
     current = 'started';
-  } else if (model.jobStatus === 'on_the_way') {
+  } else if (!shopVisit && model.jobStatus === 'on_the_way') {
     current = 'on_the_way';
   }
 
   const currentIndex = order.indexOf(current);
-  const labels: Record<(typeof order)[number], string> = {
+  const labels: Record<AppointmentHubStepId, string> = {
     booked: model.bookingStatus === 'requested' ? 'Requested' : 'Booked',
     on_the_way: 'On the way',
     started: 'Started',
@@ -136,7 +157,7 @@ export function resolveAppointmentHubView(
       statusLabel: 'Cancelled',
       statusTone: 'muted',
       headline: 'Appointment cancelled',
-      supporting: 'This visit is no longer scheduled.',
+      supporting: cancelledDepositCopy(model),
       showSteps: false,
       steps: [],
     });
@@ -224,17 +245,12 @@ export function resolveAppointmentHubView(
     });
   }
 
-  if (model.jobStatus === 'on_the_way') {
+  if (model.jobStatus === 'on_the_way' && model.locationKind !== 'shop') {
     return baseView(model, {
       statusLabel: 'On the way',
       statusTone: 'info',
       headline: 'We’re on our way',
-      supporting:
-        model.locationKind === 'shop'
-          ? model.locationTitle && model.locationTitle !== 'At the shop'
-            ? `Heading to ${model.locationTitle}`
-            : 'Heading to the shop'
-          : 'Heading to your address',
+      supporting: 'Heading to your address',
     });
   }
 
@@ -248,8 +264,7 @@ export function resolveAppointmentHubView(
       showAmountDue: true,
       dueLabel: 'Deposit due',
       dueCents: depositDue,
-      showCancel: true,
-      primaryAction: depositAction(model),
+      primaryAction: depositAction(),
       secondaryAction: calendarAction(),
     });
   }
@@ -260,6 +275,5 @@ export function resolveAppointmentHubView(
     headline: formatAppointmentHubConfirmedHeadline(model.scheduledDate),
     supporting: `${when} · About ${formatAppointmentHubDuration(model.durationMinutes)}`,
     showCalendar: true,
-    showCancel: true,
   });
 }

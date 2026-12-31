@@ -1,3 +1,5 @@
+import type { BookingPaymentSummaryDisplay } from '../types';
+import { bookingDepositDueCents } from '../utils/bookingDepositDisplay';
 import type { CalendarEvent, CalendarEventKind } from './types';
 
 /** Gray diagonal hatch for time-off chips and month day cells. */
@@ -9,7 +11,8 @@ export const TIME_OFF_HATCH_CLASS =
  */
 export function eventChipClass(
   status: CalendarEvent['status'],
-  kind: CalendarEventKind = 'booking'
+  kind: CalendarEventKind = 'booking',
+  payment?: BookingPaymentSummaryDisplay | null
 ): string {
   if (kind === 'timeOff') {
     return `border border-white/10 text-zinc-300 ${TIME_OFF_HATCH_CLASS}`;
@@ -24,6 +27,9 @@ export function eventChipClass(
     return 'border-l-[3px] border-l-zinc-500 bg-white/[0.08] text-zinc-300';
   }
   if (status === 'requested') {
+    return 'border-l-[3px] border-l-amber-400 bg-amber-500/[0.12] text-white';
+  }
+  if (bookingDepositDueCents(payment) > 0) {
     return 'border-l-[3px] border-l-amber-400 bg-amber-500/[0.12] text-white';
   }
   return 'border-l-[3px] border-l-sky-400 bg-sky-500/[0.12] text-white';

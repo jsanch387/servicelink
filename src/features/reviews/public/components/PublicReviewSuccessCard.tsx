@@ -8,10 +8,8 @@ import {
 
 export function PublicReviewSuccessCard({
   businessName,
-  customerGreetingName = '',
 }: {
   businessName: string;
-  customerGreetingName?: string;
 }) {
   const signOff = reviewSuccessSignOff(businessName);
 
@@ -24,7 +22,7 @@ export function PublicReviewSuccessCard({
         />
 
         <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
-          {reviewSuccessHeadline(customerGreetingName)}
+          {reviewSuccessHeadline()}
         </h2>
 
         <p className="text-sm leading-relaxed text-gray-400 sm:text-[0.9375rem]">

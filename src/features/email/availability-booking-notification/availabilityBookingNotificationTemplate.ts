@@ -6,6 +6,7 @@ import { formatPhoneUsDisplay } from '@/lib/formatPhoneUs';
 import { escapeHtml } from '../utils/escapeHtml';
 import { buildEmailJobsReceiptCardHtml } from '../utils/emailJobsReceiptCard';
 import { formatDurationForEmail } from '../utils/formatDurationForEmail';
+import { formatJobCountLabel } from '../utils/formatJobCountLabel';
 import {
   serviceLinkEmailCta,
   serviceLinkEmailDetailRow,
@@ -508,7 +509,7 @@ export function buildAvailabilityBookingEmailHtml(
         ? serviceLinkEmailCta(
             customerHubUrl,
             payload.depositRequired ? 'Pay deposit' : 'View appointment',
-            payload.depositRequired ? { fullWidth: true } : undefined
+            { fullWidth: true }
           )
         : '';
 
@@ -544,7 +545,7 @@ export function buildAvailabilityBookingEmailHtml(
         ? `${payload.customerName} requested an appointment. Here are the details:`
         : createdByOwner
           ? isMultiJob
-            ? `${jobCount} jobs`
+            ? formatJobCountLabel(jobCount)
             : `You scheduled this appointment for ${payload.customerName}. Here are the details:`
           : 'You have a new appointment. Here are the details:'
       : payload.depositRequired
@@ -552,7 +553,7 @@ export function buildAvailabilityBookingEmailHtml(
           ? `A ${depositAmountLabel} deposit is requested to confirm.`
           : 'A deposit is requested to confirm.'
         : isMultiJob
-          ? `${options.businessName} · ${jobCount} jobs`
+          ? `${options.businessName} · ${formatJobCountLabel(jobCount)}`
           : `Here are the details for your visit with ${options.businessName}:`;
 
   const footerHtml =

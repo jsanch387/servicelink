@@ -31,6 +31,7 @@ const TYPE_ICONS: Record<
   membership_subscriber: RectangleStackIcon,
   membership_visit_needed: RectangleStackIcon,
   customer_invoice_paid: DocumentTextIcon,
+  appointment_deposit_paid: CalendarDaysIcon,
 };
 
 interface NotificationItemProps {

@@ -55,7 +55,7 @@ export const Button: React.FC<ButtonProps> = ({
     primary:
       'bg-white text-black font-medium hover:bg-gray-100 focus-visible:ring-white/40',
     secondary:
-      'bg-[#2c2c2c] text-white font-medium shadow-[0_0_0_1px_rgba(255,255,255,0.28)] hover:bg-[#343434] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.38)] focus-visible:ring-white/40',
+      'bg-[#2c2c2c] text-white font-medium hover:bg-[#343434] focus-visible:ring-white/40',
     solid:
       'bg-white text-black font-semibold hover:bg-gray-100 focus-visible:ring-white/40',
     muted:

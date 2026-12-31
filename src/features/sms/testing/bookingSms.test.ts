@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildBookingCanceledSms,
   buildBookingConfirmedSms,
   buildBookingDepositReceivedSms,
   buildBookingDepositRequiredSms,
@@ -189,6 +190,41 @@ describe('booking SMS templates (ServiceLink)', () => {
     });
   });
 
+  describe('buildBookingCanceledSms', () => {
+    it('says the appointment was canceled', () => {
+      const msg = buildBookingCanceledSms({
+        businessName: 'Urban Detailing',
+        scheduledDate: '2026-12-30',
+        startTime: '12:30',
+      });
+      expectOptOutBlock(
+        msg,
+        'Your appointment with Urban Detailing for Wed, Dec 30 at 12:30 PM was canceled.'
+      );
+    });
+
+    it('adds the refund or kept deposit outcome when one exists', () => {
+      expect(
+        buildBookingCanceledSms({
+          businessName: 'Urban Detailing',
+          scheduledDate: '2026-12-30',
+          startTime: '12:30',
+          depositCents: 1000,
+          depositResolution: 'refunded',
+        })
+      ).toContain('Your $10 deposit will be refunded.');
+      expect(
+        buildBookingCanceledSms({
+          businessName: 'Urban Detailing',
+          scheduledDate: '2026-12-30',
+          startTime: '12:30',
+          depositCents: 1000,
+          depositResolution: 'kept',
+        })
+      ).toContain('The $10 deposit was kept.');
+    });
+  });
+
   describe('buildBookingRescheduledSms', () => {
     it('names the business and the new date and time', () => {
       const msg = buildBookingRescheduledSms({
@@ -224,28 +260,29 @@ describe('booking SMS templates (ServiceLink)', () => {
     );
   });
 
-  describe('buildJobCompletedInvoiceSms (receipt)', () => {
-    it('is receipt-only when not review-eligible', () => {
+  describe('buildJobCompletedInvoiceSms (appointment hub)', () => {
+    it('sends the appointment hub link', () => {
       const msg = buildJobCompletedInvoiceSms({
         businessName: 'Black Label Detail',
-        invoiceUrl: 'https://app.test/i/abc',
+        appointmentUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       });
       expectOptOutBlock(
         msg,
-        'Black Label Detail: Your receipt is ready: https://app.test/i/abc'
+        'Black Label Detail: Your appointment is complete.\nView appointment: https://myservicelink.app/a/AbCdEfGh1234'
       );
+      expect(msg).not.toContain('receipt');
       expect(msg).not.toContain('review');
     });
 
-    it('adds a soft review ask in the same message when eligible', () => {
+    it('adds a short review sentence when a review is being asked for', () => {
       const msg = buildJobCompletedInvoiceSms({
         businessName: 'Black Label Detail',
-        invoiceUrl: 'https://app.test/i/abc',
+        appointmentUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
         includeReviewHint: true,
       });
       expectOptOutBlock(
         msg,
-        'Black Label Detail: Your receipt is ready: https://app.test/i/abc\nIf you can please leave us a review, we would appreciate that.'
+        "Black Label Detail: Your appointment is complete.\nView appointment: https://myservicelink.app/a/AbCdEfGh1234\n\nWe'd greatly appreciate a review."
       );
       expect(msg).not.toContain('/review/');
     });

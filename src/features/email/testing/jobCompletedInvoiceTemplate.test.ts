@@ -19,17 +19,24 @@ const basePayload = {
 describe('getJobCompletedInvoiceEmailSubject', () => {
   it('includes business name', () => {
     expect(getJobCompletedInvoiceEmailSubject('Urban Detailing')).toBe(
-      'Your receipt from Urban Detailing'
+      'Your appointment with Urban Detailing is complete'
     );
   });
 });
 
 describe('buildJobCompletedInvoiceEmailHtml', () => {
-  it('uses shared layout with receipt CTA (no ServiceLink header mark)', () => {
-    const html = buildJobCompletedInvoiceEmailHtml(basePayload);
+  it('uses shared layout with appointment CTA (no ServiceLink header mark)', () => {
+    const html = buildJobCompletedInvoiceEmailHtml({
+      ...basePayload,
+      hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+    });
     expect(html).toContain('Thanks for your visit');
-    expect(html).toContain('https://example.com/i/abc123');
-    expect(html).toContain('View receipt');
+    expect(html).toContain('Your appointment is complete.');
+    expect(html).not.toContain('Hi Walter');
+    expect(html).toContain('https://myservicelink.app/a/AbCdEfGh1234');
+    expect(html).toContain('View appointment');
+    expect(html).not.toContain('View receipt');
+    expect(html).not.toContain('https://example.com/i/abc123');
     expect(html).toContain('Visit summary');
     expect(html).toContain('Full detail');
     expect(html).toContain('$120.00');
@@ -38,7 +45,7 @@ describe('buildJobCompletedInvoiceEmailHtml', () => {
     expect(html).not.toContain('I would appreciate');
   });
 
-  it('escapes HTML in customer and business names', () => {
+  it('escapes HTML in the business name', () => {
     const html = buildJobCompletedInvoiceEmailHtml({
       ...basePayload,
       customerName: '<script>',
@@ -46,30 +53,34 @@ describe('buildJobCompletedInvoiceEmailHtml', () => {
     });
     expect(html).not.toContain('<script>');
     expect(html).toContain('Biz &amp; Co');
+    expect(html).not.toContain('Biz & Co');
   });
 
-  it('includes review CTA when eligible', () => {
+  it('keeps a single appointment button even when a review is eligible', () => {
     const html = buildJobCompletedInvoiceEmailHtml({
       ...basePayload,
+      hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       includeReviewHint: true,
       reviewUrl: 'https://example.com/review/tok',
     });
-    expect(html).toContain('Leave a review');
-    expect(html).toContain('https://example.com/review/tok');
-    expect(html).toContain('Enjoyed your visit?');
-    expect(html).toMatch(
-      /width="100%"[\s\S]*View receipt[\s\S]*width="100%"[\s\S]*Leave a review/
-    );
+    expect(html).toContain('View appointment');
+    expect(html).toContain('https://myservicelink.app/a/AbCdEfGh1234');
+    expect(html).not.toContain('Leave a review');
+    expect(html).not.toContain('https://example.com/review/tok');
+    expect(html).not.toContain('Enjoyed your visit?');
   });
 
-  it('omits review CTA when not eligible', () => {
+  it('falls back to the receipt link when no hub URL is available', () => {
     const html = buildJobCompletedInvoiceEmailHtml(basePayload);
+    expect(html).toContain('View receipt');
+    expect(html).toContain('https://example.com/i/abc123');
     expect(html).not.toContain('Leave a review');
   });
 
-  it('multi-job receipt lists jobs and keeps View receipt CTA', () => {
+  it('multi-job receipt lists jobs and keeps View appointment CTA', () => {
     const html = buildJobCompletedInvoiceEmailHtml({
       ...basePayload,
+      hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       serviceName: '2 jobs',
       totalCents: 390_10,
       subtotalCents: 430_00,
@@ -110,9 +121,25 @@ describe('buildJobCompletedInvoiceEmailHtml', () => {
     expect(html).toContain('Summer Sale — 10% off');
     expect(html).toContain('-$39.90');
     expect(html).toContain('$390.10');
-    expect(html).toContain('View receipt');
-    expect(html).toContain('2 jobs');
+    expect(html).toContain('View appointment');
+    expect(html).toContain('Your appointment is complete.');
     expect(html).not.toContain('>Service<');
+  });
+
+  it('uses singular job copy for a one-job receipt', () => {
+    const html = buildJobCompletedInvoiceEmailHtml({
+      ...basePayload,
+      jobs: [
+        {
+          serviceName: 'Full detail',
+          servicePriceCents: 120_00,
+          durationMinutes: 120,
+        },
+      ],
+    });
+    expect(html).toContain('Your appointment is complete.');
+    expect(html).not.toContain('1 job');
+    expect(html).not.toContain('Hi Walter');
   });
 
   it('omits sale line when no discount', () => {
@@ -198,15 +225,19 @@ describe('buildJobCompletedInvoiceEmailHtml', () => {
 });
 
 describe('buildJobCompletedInvoiceEmailPlainText', () => {
-  it('includes receipt URL and visit details', () => {
+  it('includes the appointment hub URL and visit details', () => {
     const text = buildJobCompletedInvoiceEmailPlainText({
       ...basePayload,
+      hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       includeReviewHint: true,
       reviewUrl: 'https://example.com/review/tok',
     });
-    expect(text).toContain('https://example.com/i/abc123');
+    expect(text).toContain('https://myservicelink.app/a/AbCdEfGh1234');
+    expect(text).toContain('View appointment:');
     expect(text).toContain('Full detail');
-    expect(text).toContain('https://example.com/review/tok');
-    expect(text).toContain('Hi Walter T');
+    expect(text).not.toContain('https://example.com/i/abc123');
+    expect(text).not.toContain('https://example.com/review/tok');
+    expect(text).toContain('Your appointment is complete.');
+    expect(text).not.toContain('Hi Walter T');
   });
 });

@@ -25,6 +25,11 @@ import {
 } from '@/features/availability/services/bookingService';
 import { syncBookingPaymentTaxAfterDiscount } from '@/features/availability/booking/server/syncBookingPaymentTaxAfterDiscount';
 import { completeBookingWithSideEffects } from '@/features/availability/services/completeBookingWithSideEffects';
+import { cancelBookingWithDeposit } from '@/features/availability/booking/server/cancelBookingWithDeposit';
+import {
+  BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+  selectWithOptionalRefundColumns,
+} from '@/features/availability/booking/server/bookingPaymentRefundColumns';
 import { getReviewInviteRequestId } from '@/features/reviews/server/reviewInviteRouteLog';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
 import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
@@ -39,14 +44,18 @@ async function loadPaymentRowForBooking(
   supabase: SupabaseClient,
   bookingId: string
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabase as any)
-    .from('booking_payments')
-    .select(
-      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents'
-    )
-    .eq('booking_id', bookingId)
-    .maybeSingle();
+  const { data } = await selectWithOptionalRefundColumns({
+    columns:
+      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, required_online_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents',
+    refundColumns: BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+    select: columns =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from('booking_payments')
+        .select(columns)
+        .eq('booking_id', bookingId)
+        .maybeSingle(),
+  });
 
   return data as {
     payment_status: string | null;
@@ -55,12 +64,16 @@ async function loadPaymentRowForBooking(
     total_amount_cents: number | null;
     paid_online_amount_cents: number | null;
     remaining_amount_cents: number | null;
+    required_online_amount_cents?: number | null;
     tax_cents?: number | null;
     tax_rate_bps?: number | null;
     tip_cents?: number | null;
     session_payment_amount_cents?: number | null;
     session_fees_total_cents?: number | null;
     session_discounts_total_cents?: number | null;
+    deposit_resolution?: string | null;
+    refunded_amount_cents?: number | null;
+    refund_status?: string | null;
   } | null;
 }
 
@@ -226,6 +239,49 @@ export async function PATCH(
           data: mapBookingRowToDisplay(denied.row),
         });
       }
+    }
+
+    if (status === 'cancelled') {
+      const rawResolution = body.depositResolution;
+      const depositResolution =
+        rawResolution === 'refund' || rawResolution === 'keep'
+          ? rawResolution
+          : null;
+      if (
+        rawResolution != null &&
+        rawResolution !== 'refund' &&
+        rawResolution !== 'keep'
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'depositResolution must be "refund" or "keep".',
+          },
+          { status: 400 }
+        );
+      }
+
+      const cancelled = await cancelBookingWithDeposit(admin, {
+        businessId,
+        bookingId: bookingId.trim(),
+        depositResolution,
+      });
+      if (!cancelled.ok) {
+        return NextResponse.json(
+          { success: false, error: cancelled.error },
+          { status: cancelled.httpStatus }
+        );
+      }
+
+      const payment = await loadPaymentRowForBooking(admin, bookingId.trim());
+      return NextResponse.json({
+        success: true,
+        data: attachPaymentSummaryToDisplay(
+          mapBookingRowToDisplay(cancelled.row),
+          cancelled.row,
+          payment
+        ),
+      });
     }
 
     // Completion runs the shared lifecycle path (status + maintenance + the

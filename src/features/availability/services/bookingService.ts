@@ -698,7 +698,7 @@ export async function updateBookingStatus(
       );
       await notifyCustomerAvailabilityBookingCanceled(supabase, row);
     } catch {
-      // Customer email is best-effort; cancel already succeeded.
+      // Customer email and SMS are best-effort; cancel already succeeded.
     }
   }
 

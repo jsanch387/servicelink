@@ -104,13 +104,14 @@ Contracts (the Expo app is not in this workspace):
 
 ## Customer journeys (no login)
 
-| Journey    | Entry                             | Then                                                                                 |
-| ---------- | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Book       | `/{slug}` or `/find-detailers`    | Book flow → Stripe Checkout (Connect) → webhook creates booking → email + owner push |
-| Membership | `/{slug}/subscribe`               | Stripe subscription → later `/{slug}/membership/visit`                               |
-| Quote      | `/{slug}/quote`                   | Owner inbox (web or mobile) → send → `/q/{token}` → book                             |
-| Review     | `/review/{token}`                 | Public reviews on the profile                                                        |
-| Receipt    | `/r/{code}` or `/i/{publicToken}` | After job completed                                                                  |
+| Journey         | Entry                             | Then                                                                                 |
+| --------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
+| Book            | `/{slug}` or `/find-detailers`    | Book flow → Stripe Checkout (Connect) → webhook creates booking → email + owner push |
+| Membership      | `/{slug}/subscribe`               | Stripe subscription → later `/{slug}/membership/visit`                               |
+| Quote           | `/{slug}/quote`                   | Owner inbox (web or mobile) → send → `/q/{token}` → book                             |
+| Appointment hub | `/a/{code}`                       | Live visit page: status, deposit pay, receipt, review                                |
+| Review          | `/review/{token}`                 | Public reviews on the profile. Hub can also submit a ServiceLink review.             |
+| Receipt         | `/r/{code}` or `/i/{publicToken}` | After job completed. Completion messages prefer the hub.                             |
 
 Marketplace listings are **derived** (Pro + live profile + services + location). Owners do not opt in to a separate marketplace UI.
 
@@ -120,7 +121,7 @@ Marketplace listings are **derived** (Pro + live profile + services + location).
 
 ```text
 confirmed → on_the_way → job_started → work_finished → job_completed
-                SMS           SMS         Done/Skip      receipt + review invite
+                SMS           SMS         Done/Skip      hub link (receipt + review)
                                                           Tap to Pay / cash / app
 ```
 
@@ -143,6 +144,7 @@ Code is grouped by **feature** under `src/features/`, not by file type. Pages an
 | Domain                  | Docs                                                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Availability / bookings | [`src/features/availability/docs/FLOWS.md`](../src/features/availability/docs/FLOWS.md)                         |
+| Appointment hub         | [`src/features/appointment-hub/docs/FLOWS.md`](../src/features/appointment-hub/docs/FLOWS.md)                   |
 | Scheduled jobs (cron)   | [`src/features/cron/docs/README.md`](../src/features/cron/docs/README.md)                                       |
 | Payments                | [`src/features/payments/docs/BOOKING_CHECKOUT_FLOW.md`](../src/features/payments/docs/BOOKING_CHECKOUT_FLOW.md) |
 | Expenses                | [`src/features/expenses/docs/FEATURE.md`](../src/features/expenses/docs/FEATURE.md)                             |

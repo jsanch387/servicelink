@@ -41,6 +41,12 @@ This document defines the `booking_payments` table for availability bookings wit
 | `deposit_type`                 | `text`        |      yes | `fixed` / `percent` when deposit config applied                           |
 | `deposit_value`                | `int4`        |      yes | cents if fixed, whole percent if percent                                  |
 | `last_checkout_session_id`     | `text`        |      yes | Stripe checkout session id used for latest successful/attempted checkout  |
+| `stripe_payment_intent_id`     | `text`        |      yes | PaymentIntent for the online charge, used to refund on cancel             |
+| `deposit_resolution`           | `text`        |      yes | `refunded` or `kept` after the owner cancels a paid online visit          |
+| `refunded_amount_cents`        | `int4`        |       no | Amount refunded. Default `0`                                              |
+| `stripe_refund_id`             | `text`        |      yes | Stripe refund id (`re_…`)                                                 |
+| `refund_status`                | `text`        |      yes | `pending`, `succeeded`, or `failed`                                       |
+| `deposit_resolved_at`          | `timestamptz` |      yes | When the owner refunded or kept the deposit                               |
 | `paid_at`                      | `timestamptz` |      yes | Timestamp when online payment succeeded                                   |
 | `created_at`                   | `timestamptz` |       no | default `now()`                                                           |
 | `updated_at`                   | `timestamptz` |       no | default `now()`, trigger-maintained                                       |
@@ -73,3 +79,4 @@ This document defines the `booking_payments` table for availability bookings wit
 
 - Keep status vocabulary small in v1 to avoid complexity creep.
 - This table is summary-level. Detailed checkout attempts/events live in `booking_checkout_sessions`.
+- Owner-created hub deposits and refund/keep on cancel: [`src/features/appointment-hub/docs/FLOWS.md`](../../appointment-hub/docs/FLOWS.md).

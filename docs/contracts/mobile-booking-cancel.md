@@ -38,9 +38,16 @@ Owner must own the booking’s business (`business_profiles.profile_id = auth.ui
 { "status": "cancelled" }
 ```
 
-| Field    | Type   | Required | Notes                                                               |
-| -------- | ------ | -------- | ------------------------------------------------------------------- |
-| `status` | string | Yes      | Must be exactly `"cancelled"` (British spelling — matches DB check) |
+When the visit already collected an online payment, also send the shop’s choice:
+
+```json
+{ "status": "cancelled", "depositResolution": "refund" }
+```
+
+| Field               | Type   | Required | Notes                                                                                         |
+| ------------------- | ------ | -------- | --------------------------------------------------------------------------------------------- |
+| `status`            | string | Yes      | Must be exactly `"cancelled"` (British spelling — matches DB check)                           |
+| `depositResolution` | string | No\*     | `"refund"` or `"keep"`. Required when `paidOnlineAmountCents > 0`. Refund runs before cancel. |
 
 Do **not** send `scheduledDate` / `startTime` in the same request (those are reschedule-only).
 
@@ -51,12 +58,14 @@ If the row is still `requested`, this same body is a **deny**, not this cancel. 
 ## What the server does (in order)
 
 1. Auth + resolve owner business.
-2. Update `bookings.status` → `cancelled` (RLS / ownership scoped).
-3. **Best-effort** if this booking is a membership period visit: clear `customer_memberships.period_visit_*` → subscriber goes back to **Needs visit** when eligible, and nudge the **owner** (in-app + push: “Subscription needs a visit” / “Schedule a visit for {Name}”).
-4. **Best-effort** customer email: cancel confirmation when `customer_email` is present (`notifyCustomerAvailabilityBookingCanceled`). Failures do **not** roll back the cancel.
-5. Return the updated booking display payload.
+2. If an online payment was collected, require `depositResolution`. `refund` creates a Stripe refund on the shop Connect account first. A failed refund leaves the visit confirmed. `keep` records that the shop kept the money.
+3. If the deposit is still unpaid, expire any open Checkout session so the customer cannot pay after cancel.
+4. Update `bookings.status` → `cancelled` (RLS / ownership scoped).
+5. **Best-effort** if this booking is a membership period visit: clear `customer_memberships.period_visit_*` → subscriber goes back to **Needs visit** when eligible, and nudge the **owner** (in-app + push: “Subscription needs a visit” / “Schedule a visit for {Name}”).
+6. **Best-effort** customer email and SMS: cancel confirmation (`notifyCustomerAvailabilityBookingCanceled`). Both channels send when both contacts exist. Refund or keep is included when that choice was recorded. Failures do **not** roll back the cancel.
+7. Return the updated booking display payload.
 
-No customer SMS on cancel today (email only). Slot frees because status is no longer `confirmed`.
+Slot frees because status is no longer `confirmed`. The public hub `/a/{code}` then shows Appointment cancelled.
 
 ---
 
@@ -86,12 +95,14 @@ There is **no** separate `email: { sent }` block today — email is fire-and-for
 
 ## Error responses
 
-| Status  | When                                                             | Body                                                        |
-| ------- | ---------------------------------------------------------------- | ----------------------------------------------------------- |
-| **400** | Missing/invalid `status`, or status + reschedule fields together | `{ "success": false, "error": "…" }`                        |
-| **401** | Missing/invalid auth                                             | `{ "success": false, "error": "Authentication required" }`  |
-| **404** | No business / booking not found for this owner                   | `{ "success": false, "error": "…" }`                        |
-| **500** | Unexpected failure                                               | `{ "success": false, "error": "Failed to update booking" }` |
+| Status  | When                                                             | Body                                                                             |
+| ------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **400** | Missing/invalid `status`, or status + reschedule fields together | `{ "success": false, "error": "…" }`                                             |
+| **409** | Online payment collected and `depositResolution` omitted         | `{ "success": false, "error": "Choose whether to refund or keep the deposit." }` |
+| **502** | Stripe refund failed                                             | `{ "success": false, "error": "…" }`                                             |
+| **401** | Missing/invalid auth                                             | `{ "success": false, "error": "Authentication required" }`                       |
+| **404** | No business / booking not found for this owner                   | `{ "success": false, "error": "…" }`                                             |
+| **500** | Unexpected failure                                               | `{ "success": false, "error": "Failed to update booking" }`                      |
 
 **Idempotency:** Re-PATCHing an already-`cancelled` booking should still succeed as an update (same status). Prefer treating **200** as “canceled”; refetch if UI is unsure.
 

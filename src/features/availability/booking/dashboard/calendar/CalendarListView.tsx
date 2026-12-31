@@ -12,6 +12,11 @@ import { formatDayGroupLabel } from '../dayPlannerUtils';
 import type { AvailabilityBookingDisplay } from '../types';
 import type { BookingsStatusFilterValue } from '../BookingsStatusFilter';
 import { bookingListServiceTitle } from '../utils/bookingCardServiceTitle';
+import {
+  bookingDepositDueCents,
+  bookingDepositPaid,
+  bookingDepositStatusLabel,
+} from '../utils/bookingDepositDisplay';
 import { formatListCardTimeForBooking } from '../utils/formatListCardTime';
 import { groupEventsByDate } from './layoutEvents';
 import { sortCalendarListEvents } from './listPagination';
@@ -46,31 +51,33 @@ function emptyHint(
   return 'No upcoming appointments.';
 }
 
-function statusLabel(status: AvailabilityBookingDisplay['status']): string {
-  if (status === 'requested') return 'Requested';
-  if (status === 'expired') return 'Expired';
-  if (status === 'completed') return 'Completed';
-  if (status === 'cancelled') return 'Cancelled';
+function statusLabel(booking: AvailabilityBookingDisplay): string {
+  if (booking.status === 'requested') return 'Requested';
+  if (booking.status === 'expired') return 'Expired';
+  if (booking.status === 'completed') return 'Completed';
+  if (booking.status === 'cancelled') return 'Cancelled';
+  const depositLabel = bookingDepositStatusLabel(booking.payment);
+  if (depositLabel) return depositLabel;
   return 'Confirmed';
 }
 
-function statusTone(
-  status: AvailabilityBookingDisplay['status']
-): StatusPillTone {
-  if (status === 'requested') return 'warning';
-  if (status === 'expired') return 'neutral';
-  if (status === 'completed') return 'success';
-  if (status === 'cancelled') return 'danger';
+function statusTone(booking: AvailabilityBookingDisplay): StatusPillTone {
+  if (booking.status === 'requested') return 'warning';
+  if (booking.status === 'expired') return 'neutral';
+  if (booking.status === 'completed') return 'success';
+  if (booking.status === 'cancelled') return 'danger';
+  if (bookingDepositDueCents(booking.payment) > 0) return 'warning';
+  if (bookingDepositPaid(booking.payment)) return 'success';
   return 'info';
 }
 
 function BookingStatusPill({
-  status,
+  booking,
 }: {
-  status: AvailabilityBookingDisplay['status'];
+  booking: AvailabilityBookingDisplay;
 }) {
   return (
-    <StatusPill tone={statusTone(status)}>{statusLabel(status)}</StatusPill>
+    <StatusPill tone={statusTone(booking)}>{statusLabel(booking)}</StatusPill>
   );
 }
 
@@ -214,7 +221,7 @@ export function CalendarListView({
                         </td>
                       ) : null}
                       <td className="px-4 py-3.5 align-middle">
-                        <BookingStatusPill status={booking.status} />
+                        <BookingStatusPill booking={booking} />
                       </td>
                       <td className="px-3 py-3.5 align-middle text-right">
                         <EllipsisHorizontalIcon
@@ -268,7 +275,7 @@ export function CalendarListView({
                         <p className="min-w-0 truncate text-base font-semibold text-white">
                           {booking.customerName}
                         </p>
-                        <BookingStatusPill status={booking.status} />
+                        <BookingStatusPill booking={booking} />
                       </div>
                       <dl className="mt-3 space-y-2 text-sm">
                         <div className="flex justify-between gap-4">

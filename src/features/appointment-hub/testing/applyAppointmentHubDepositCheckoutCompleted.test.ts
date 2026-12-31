@@ -3,14 +3,35 @@ import type Stripe from 'stripe';
 
 import { APPOINTMENT_HUB_DEPOSIT_CHECKOUT_KIND } from '../server/appointmentHubDepositCheckoutKind';
 import { applyAppointmentHubDepositCheckoutCompleted } from '../server/applyAppointmentHubDepositCheckoutCompleted';
+import { refundBookingOnlinePayment } from '@/features/availability/booking/server/refundBookingOnlinePayment';
 import { notifyAppointmentHubDepositPaid } from '../server/notifyAppointmentHubDepositPaid';
+import { notifyOwnerAppointmentDepositPaid } from '../server/notifyOwnerAppointmentDepositPaid';
 
 vi.mock('../server/notifyAppointmentHubDepositPaid', () => ({
   notifyAppointmentHubDepositPaid: vi.fn(async () => undefined),
 }));
 
+vi.mock('../server/notifyOwnerAppointmentDepositPaid', () => ({
+  notifyOwnerAppointmentDepositPaid: vi.fn(async () => undefined),
+}));
+
+vi.mock(
+  '@/features/availability/booking/server/refundBookingOnlinePayment',
+  () => ({
+    refundBookingOnlinePayment: vi.fn(async () => ({
+      ok: true,
+      refundId: 're_1',
+      amountCents: 5000,
+      status: 'succeeded',
+      paymentIntentId: 'pi_1',
+    })),
+  })
+);
+
 beforeEach(() => {
   vi.mocked(notifyAppointmentHubDepositPaid).mockClear();
+  vi.mocked(notifyOwnerAppointmentDepositPaid).mockClear();
+  vi.mocked(refundBookingOnlinePayment).mockClear();
 });
 
 function makeSession(
@@ -32,15 +53,21 @@ function makeSession(
 
 function makeSupabase(opts: {
   row?: Record<string, unknown> | null;
+  bookingStatus?: string;
   updateError?: { message: string } | null;
   updatedRows?: Array<{ booking_id: string }> | null;
 }) {
   const updates: Record<string, unknown>[] = [];
-  const from = vi.fn(() => ({
+  const from = vi.fn((table: string) => ({
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
         maybeSingle: vi.fn().mockResolvedValue({
-          data: opts.row === undefined ? null : opts.row,
+          data:
+            table === 'bookings'
+              ? { status: opts.bookingStatus ?? 'confirmed' }
+              : opts.row === undefined
+                ? null
+                : opts.row,
           error: null,
         }),
       }),
@@ -105,7 +132,9 @@ describe('applyAppointmentHubDepositCheckoutCompleted', () => {
       remaining_amount_cents: 72900,
       last_checkout_session_id: 'cs_test_hub_1',
     });
+    expect(refundBookingOnlinePayment).not.toHaveBeenCalled();
     expect(notifyAppointmentHubDepositPaid).toHaveBeenCalledOnce();
+    expect(notifyOwnerAppointmentDepositPaid).toHaveBeenCalledOnce();
   });
 
   it('does not mark paid when checkout is still unpaid', async () => {
@@ -141,6 +170,30 @@ describe('applyAppointmentHubDepositCheckoutCompleted', () => {
     });
 
     expect(result).toEqual({ handled: true });
+    expect(notifyAppointmentHubDepositPaid).not.toHaveBeenCalled();
+    expect(notifyOwnerAppointmentDepositPaid).not.toHaveBeenCalled();
+  });
+
+  it('refunds a deposit that lands after the visit was cancelled', async () => {
+    const { supabase, updates } = makeSupabase({
+      row: awaitingDeposit,
+      bookingStatus: 'cancelled',
+    });
+
+    const result = await applyAppointmentHubDepositCheckoutCompleted(supabase, {
+      session: makeSession({ payment_intent: 'pi_late' }),
+    });
+
+    expect(result).toEqual({ handled: true });
+    expect(updates).toHaveLength(0);
+    expect(refundBookingOnlinePayment).toHaveBeenCalledWith(
+      supabase,
+      expect.objectContaining({
+        bookingId: 'book_1',
+        amountCents: 5000,
+        storedPaymentIntentId: 'pi_late',
+      })
+    );
     expect(notifyAppointmentHubDepositPaid).not.toHaveBeenCalled();
   });
 });

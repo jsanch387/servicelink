@@ -64,4 +64,14 @@ describe('on the way location copy', () => {
     });
     expect(view.supporting).toBe('Heading to your address');
   });
+
+  it('does not show on-the-way copy for a shop visit', () => {
+    const view = resolveAppointmentHubView({
+      ...mockAppointmentHubModel(),
+      locationKind: 'shop',
+      jobStatus: 'on_the_way',
+    });
+    expect(view.supporting).not.toContain('Heading');
+    expect(view.statusLabel).toBe('Confirmed');
+  });
 });

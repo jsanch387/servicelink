@@ -10,7 +10,7 @@ describe('resolveAppointmentHubView', () => {
       formatAppointmentHubConfirmedHeadline('2026-12-22')
     );
     expect(view.showCalendar).toBe(true);
-    expect(view.showCancel).toBe(true);
+    expect(view.showCancel).toBe(false);
     expect(view.primaryAction).toBeNull();
   });
 
@@ -139,6 +139,7 @@ describe('resolveAppointmentHubView', () => {
     });
     expect(view.secondaryAction?.kind).toBe('calendar');
     expect(view.showCalendar).toBe(false);
+    expect(view.showCancel).toBe(false);
   });
 
   it('keeps calendar first after a deposit is paid', () => {
@@ -177,5 +178,66 @@ describe('resolveAppointmentHubView', () => {
     expect(view.dueLabel).toBe('Amount due');
     expect(view.dueCents).toBe(24288);
     expect(view.primaryAction).toBeNull();
+  });
+
+  it('tells the customer when a cancelled visit refunded the deposit', () => {
+    const view = resolveAppointmentHubView({
+      ...mockAppointmentHubModel(),
+      bookingStatus: 'cancelled',
+      payment: {
+        ...mockAppointmentHubModel().payment,
+        depositResolution: 'refunded',
+        refundStatus: 'succeeded',
+      },
+    });
+    expect(view.headline).toBe('Appointment cancelled');
+    expect(view.supporting).toBe(
+      'This visit is no longer scheduled. Your deposit was refunded.'
+    );
+  });
+
+  it('keeps On the way on a mobile visit tracker', () => {
+    const view = resolveAppointmentHubView(mockAppointmentHubModel());
+    expect(view.steps.map(step => step.label)).toEqual([
+      'Booked',
+      'On the way',
+      'Started',
+      'Done',
+    ]);
+  });
+
+  it('drops On the way from a shop visit tracker', () => {
+    const view = resolveAppointmentHubView({
+      ...mockAppointmentHubModel(),
+      locationKind: 'shop',
+      locationTitle: '1010 N Eighth Street',
+      locationDetail: 'Carlsbad, NM 88220',
+    });
+    expect(view.steps.map(step => step.label)).toEqual([
+      'Booked',
+      'Started',
+      'Done',
+    ]);
+    expect(view.steps[0]?.state).toBe('current');
+  });
+
+  it('keeps a shop visit on Booked if it is marked on the way', () => {
+    const view = resolveAppointmentHubView({
+      ...mockAppointmentHubModel(),
+      locationKind: 'shop',
+      jobStatus: 'on_the_way',
+    });
+    expect(view.statusLabel).toBe('Confirmed');
+    expect(view.headline).toBe(
+      formatAppointmentHubConfirmedHeadline('2026-12-22')
+    );
+    expect(view.steps.map(step => step.id)).toEqual([
+      'booked',
+      'started',
+      'done',
+    ]);
+    expect(view.steps.find(step => step.id === 'booked')?.state).toBe(
+      'current'
+    );
   });
 });
