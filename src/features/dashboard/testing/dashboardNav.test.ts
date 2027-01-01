@@ -116,7 +116,7 @@ describe('getVisibleDashboardNavItems', () => {
     expect(names).toEqual([
       'Dashboard',
       'Assistant',
-      'Booking link',
+      'Booking page',
       'Services',
       'Bookings',
       'Reviews',
@@ -186,7 +186,7 @@ describe('getVisibleDashboardNavItems', () => {
     expect(schedule?.kind).toBe('group');
     if (shop?.kind !== 'group' || schedule?.kind !== 'group') return;
     expect(shop.items.map(item => item.name)).toEqual([
-      'Booking link',
+      'Booking page',
       'Services',
       'Reviews',
       'Marketing',

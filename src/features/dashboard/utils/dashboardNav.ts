@@ -63,7 +63,7 @@ const NAV_GROUPS: readonly {
     id: 'shop',
     name: 'Shop',
     icon: BuildingStorefrontIcon,
-    children: ['Booking link', 'Services', 'Reviews', 'Marketing'],
+    children: ['Booking page', 'Services', 'Reviews', 'Marketing'],
     place: 'first',
   },
   {
@@ -100,7 +100,7 @@ const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     activePathPrefix: '/dashboard/assistant',
   },
   {
-    name: 'Booking link',
+    name: 'Booking page',
     href: ROUTES.DASHBOARD.BUSINESS_PROFILE,
     icon: LinkIcon,
     requiresOnboarding: true,
