@@ -2,12 +2,19 @@ import { notifyCustomerAppointmentRequestApproved } from '@/features/availabilit
 import type { BookingRow } from '@/features/availability/booking/dashboard/utils/mapBookingRowToDisplay';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/features/appointment-hub/server/resolveAppointmentHubUrl', () => ({
+  resolveAppointmentHubUrl: vi.fn(
+    async () => 'https://myservicelink.app/a/AbCdEfGh1234'
+  ),
+}));
+
 vi.mock('@/features/email', () => ({
   sendAvailabilityBookingCustomerConfirmationEmail: vi.fn(),
 }));
 
 vi.mock('@/features/sms', () => ({
   buildBookingRequestApprovedSms: vi.fn(() => 'Approved SMS'),
+  buildBookingDepositRequiredSms: vi.fn(() => 'Deposit SMS'),
   sendAndRecordSms: vi.fn(),
 }));
 
@@ -16,7 +23,11 @@ vi.mock('@/libs/supabase/admin', () => ({
 }));
 
 import { sendAvailabilityBookingCustomerConfirmationEmail } from '@/features/email';
-import { sendAndRecordSms } from '@/features/sms';
+import {
+  buildBookingDepositRequiredSms,
+  buildBookingRequestApprovedSms,
+  sendAndRecordSms,
+} from '@/features/sms';
 
 function booking(overrides: Partial<BookingRow> = {}): BookingRow {
   return {
@@ -94,6 +105,12 @@ describe('notifyCustomerAppointmentRequestApproved', () => {
         customerName: 'Request Check',
         scheduledDate: '2026-12-20',
         startTime: '09:00',
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingRequestApprovedSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
       })
     );
     expect(sendAndRecordSms).toHaveBeenCalledWith(
@@ -121,5 +138,54 @@ describe('notifyCustomerAppointmentRequestApproved', () => {
       sendAvailabilityBookingCustomerConfirmationEmail
     ).not.toHaveBeenCalled();
     expect(sendAndRecordSms).not.toHaveBeenCalled();
+  });
+
+  it('sends the deposit-required email and SMS when a deposit was attached', async () => {
+    vi.mocked(
+      sendAvailabilityBookingCustomerConfirmationEmail
+    ).mockResolvedValue({ sent: true });
+    vi.mocked(sendAndRecordSms).mockResolvedValue({
+      sent: true,
+      messageId: 'sms-1',
+    });
+
+    const result = await notifyCustomerAppointmentRequestApproved(
+      supabaseWithBusiness() as never,
+      booking(),
+      {
+        depositType: 'fixed',
+        depositValue: 1000,
+        depositCents: 1000,
+        totalCents: 8755,
+        currency: 'usd',
+      }
+    );
+
+    expect(result).toEqual({ email: 'sent', sms: 'sent' });
+    expect(
+      sendAvailabilityBookingCustomerConfirmationEmail
+    ).toHaveBeenCalledWith(
+      'request-check@example.com',
+      'Urban Detailing',
+      expect.objectContaining({
+        depositRequired: true,
+        depositAmountCents: 1000,
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingDepositRequiredSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositCents: 1000,
+        hubUrl: 'https://myservicelink.app/a/AbCdEfGh1234',
+      })
+    );
+    expect(buildBookingRequestApprovedSms).not.toHaveBeenCalled();
+    expect(sendAndRecordSms).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'booking_deposit_required',
+        dedupeKey: 'booking-1:booking_deposit_required',
+        message: 'Deposit SMS',
+      })
+    );
   });
 });

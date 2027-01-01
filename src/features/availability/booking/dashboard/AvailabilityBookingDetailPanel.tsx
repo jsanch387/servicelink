@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@/components/shared';
+import { Button, StatusPill, type StatusPillTone } from '@/components/shared';
 import { useOwnerTestGuidePhase } from '@/features/onboarding-v3/ownerTestGuide';
 import { ROUTES } from '@/constants/routes';
 import type { WeeklySchedule } from '@/features/availability/types/availability';
@@ -21,6 +21,12 @@ import type { ExistingBooking, TimeOffInterval } from '../types';
 import { localDateKey } from './dayPlannerUtils';
 import { formatDurationMinutes } from '../utils/formatDuration';
 import { canChangeBookingAssignee } from '@/features/team/utils/canChangeBookingAssignee';
+import { bookingDepositDueCents } from './utils/bookingDepositDisplay';
+import {
+  bookingDepositCancelLabel,
+  bookingPaidOnlineCancelCents,
+} from './utils/bookingDepositCancelDisplay';
+import { BookingDepositCancelDialogs } from './BookingDepositCancelDialogs';
 import { BookingAssigneeField } from './BookingAssigneeField';
 import { BookingDetailCustomerSection } from './BookingDetailCustomerSection';
 import { BookingDetailServiceSection } from './BookingDetailServiceSection';
@@ -45,7 +51,7 @@ interface AvailabilityBookingDetailPanelProps {
   ) => void | Promise<void>;
   /** Confirm a requested appointment. Omitted until the decision is saved. */
   onApprove?: (id: string) => void | Promise<void>;
-  onCancel: (id: string) => void;
+  onCancel: (id: string, depositResolution?: 'refund' | 'keep') => void;
   /** Permanently remove the booking (any status). */
   onDelete: (id: string) => void | Promise<void>;
   /** Confirmed booking only: PATCH reschedule with calendar validation. */
@@ -92,6 +98,15 @@ function formatVehicle(booking: AvailabilityBookingDisplay): string | null {
   return parts.join(' ');
 }
 
+function bookingDepositCancelTone(
+  label: NonNullable<ReturnType<typeof bookingDepositCancelLabel>>
+): StatusPillTone {
+  if (label === 'Refunded') return 'neutral';
+  if (label === 'Refund pending') return 'warning';
+  if (label === 'Refund failed') return 'danger';
+  return 'neutral';
+}
+
 function formatCurrencyAmount(cents: number, currency: string): string {
   const normalized = (currency || 'usd').toUpperCase();
   return new Intl.NumberFormat('en-US', {
@@ -128,6 +143,9 @@ export function AvailabilityBookingDetailPanel({
     booking.isTest === true &&
     booking.status === 'confirmed';
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [showDepositCancelChoice, setShowDepositCancelChoice] = useState(false);
+  const [showDepositRefundConfirm, setShowDepositRefundConfirm] =
+    useState(false);
   const [showDenyConfirm, setShowDenyConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
@@ -161,6 +179,7 @@ export function AvailabilityBookingDetailPanel({
   // Per-job vehicles live on job_details; only fall back to booking-level columns
   // for legacy rows without jobs.
   const showTopLevelVehicle = jobs.length === 0 && Boolean(topLevelVehicle);
+  const depositCancelOutcome = bookingDepositCancelLabel(payment);
 
   const paymentDetailVariant = payment
     ? (() => {
@@ -183,6 +202,9 @@ export function AvailabilityBookingDetailPanel({
           rem <= 0
         ) {
           return 'no_charge' as const;
+        }
+        if (bookingDepositDueCents(payment) > 0) {
+          return 'deposit_due' as const;
         }
         if (paid > 0 && rem > 0) {
           return 'deposit' as const;
@@ -223,7 +245,19 @@ export function AvailabilityBookingDetailPanel({
       : `https://www.google.com/maps/dir/?api=1&destination=${encoded}`;
   })();
 
+  const depositCancelCents = bookingPaidOnlineCancelCents(payment);
+  const showDepositCancelUi = depositCancelCents > 0;
+
+  const closeDepositCancelDialogs = () => {
+    setShowDepositCancelChoice(false);
+    setShowDepositRefundConfirm(false);
+  };
+
   const handleCancelClick = () => {
+    if (showDepositCancelUi) {
+      setShowDepositCancelChoice(true);
+      return;
+    }
     setShowCancelConfirm(true);
   };
 
@@ -339,7 +373,8 @@ export function AvailabilityBookingDetailPanel({
                 </span>
                 <p className="text-sm leading-snug text-white/60">
                   This customer asked for this time. Approve it to confirm the
-                  appointment, or deny it.
+                  appointment, or deny it. If deposits are on, approving also
+                  asks them to pay the deposit.
                 </p>
               </div>
               {showRequestDecision ? (
@@ -448,9 +483,18 @@ export function AvailabilityBookingDetailPanel({
             <div>
               {showPaymentSection && payment && paymentDetailVariant && (
                 <section>
-                  <h3 className="text-xs font-semibold text-gray-500 tracking-wider mb-3">
-                    Payment
-                  </h3>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-xs font-semibold tracking-wider text-gray-500">
+                      Payment
+                    </h3>
+                    {depositCancelOutcome ? (
+                      <StatusPill
+                        tone={bookingDepositCancelTone(depositCancelOutcome)}
+                      >
+                        {depositCancelOutcome}
+                      </StatusPill>
+                    ) : null}
+                  </div>
                   <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 space-y-2.5">
                     {paymentDetailVariant === 'membership' && (
                       <p className="text-sm font-semibold text-white">
@@ -466,6 +510,32 @@ export function AvailabilityBookingDetailPanel({
                         <p className="text-xs text-gray-400">
                           Nothing to collect for this appointment.
                         </p>
+                      </>
+                    )}
+
+                    {paymentDetailVariant === 'deposit_due' && (
+                      <>
+                        <p className="text-sm font-semibold text-white">
+                          Deposit due
+                        </p>
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-gray-300">Deposit</span>
+                          <span className="font-semibold text-white tabular-nums">
+                            {formatCurrencyAmount(
+                              bookingDepositDueCents(payment),
+                              payment.currency
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="text-gray-300">Amount due</span>
+                          <span className="font-semibold text-white tabular-nums">
+                            {formatCurrencyAmount(
+                              payment.remainingAmountCents,
+                              payment.currency
+                            )}
+                          </span>
+                        </div>
                       </>
                     )}
 
@@ -791,6 +861,28 @@ export function AvailabilityBookingDetailPanel({
           </div>
         </div>
       )}
+
+      <BookingDepositCancelDialogs
+        amountLabel={formatCurrencyAmount(
+          depositCancelCents,
+          payment?.currency ?? 'usd'
+        )}
+        showChoice={showDepositCancelChoice}
+        showRefundConfirm={showDepositRefundConfirm}
+        onClose={closeDepositCancelDialogs}
+        onBack={() => {
+          setShowDepositRefundConfirm(false);
+          setShowDepositCancelChoice(true);
+        }}
+        onChooseRefund={() => {
+          setShowDepositCancelChoice(false);
+          setShowDepositRefundConfirm(true);
+        }}
+        onKeepDeposit={() => onCancel(booking.id, 'keep')}
+        onConfirmRefund={() => onCancel(booking.id, 'refund')}
+        isUpdating={isUpdating}
+        error={updateError}
+      />
 
       {/* Cancel confirmation dialog */}
       {showCancelConfirm && (

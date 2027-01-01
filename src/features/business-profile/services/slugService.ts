@@ -111,6 +111,7 @@ class SlugService {
 
     // Check for reserved slugs
     const reservedSlugs = [
+      'a',
       'admin',
       'api',
       'app',

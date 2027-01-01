@@ -537,6 +537,10 @@ export async function persistJobCompletedTransaction(
     admin,
     businessId,
     bookingId: booking.id,
+    visitId:
+      typeof booking.visit_id === 'string' && booking.visit_id.trim()
+        ? booking.visit_id.trim()
+        : booking.id,
     customerId: booking.customer_id,
     customerPhone: booking.customer_phone,
     customerEmail: booking.customer_email,

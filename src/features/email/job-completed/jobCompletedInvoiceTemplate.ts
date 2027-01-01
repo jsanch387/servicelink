@@ -2,12 +2,12 @@ import {
   buildEmailJobsReceiptCardHtml,
   type EmailJobsReceiptJob,
 } from '../utils/emailJobsReceiptCard';
+import { escapeHtml } from '../utils/escapeHtml';
 import {
   serviceLinkEmailCta,
   serviceLinkEmailDetailRow,
   serviceLinkEmailDiscountLineRow,
   serviceLinkEmailFootnote,
-  serviceLinkEmailParagraph,
   serviceLinkEmailPriceLineRow,
   serviceLinkEmailPriceTotalRow,
   serviceLinkEmailSection,
@@ -30,6 +30,8 @@ export interface JobCompletedInvoiceEmailPayload {
   businessName: string;
   customerName: string;
   invoiceUrl: string;
+  /** Public appointment hub URL. Preferred customer link after complete. */
+  hubUrl?: string | null;
   includeReviewHint: boolean;
   serviceName?: string;
   scheduledDate?: string;
@@ -246,24 +248,33 @@ function buildPricingRowsHtml(
   return appendTipRows(rows, visitTotal, tipCents).join('');
 }
 
+function customerCompleteUrl(payload: JobCompletedInvoiceEmailPayload): string {
+  return payload.hubUrl?.trim() || payload.invoiceUrl;
+}
+
+function customerCompleteCtaLabel(
+  payload: JobCompletedInvoiceEmailPayload
+): string {
+  return payload.hubUrl?.trim() ? 'View appointment' : 'View receipt';
+}
+
 export function getJobCompletedInvoiceEmailSubject(
   businessName: string
 ): string {
   const name = businessName.trim() || 'your provider';
-  return `Your receipt from ${name}`;
+  return `Your appointment with ${name} is complete`;
 }
 
 export function buildJobCompletedInvoiceEmailPlainText(
   payload: JobCompletedInvoiceEmailPayload
 ): string {
   const businessName = payload.businessName.trim() || 'your provider';
-  const customerName = payload.customerName.trim() || 'there';
   const when = visitWhenLabel(payload);
   const pricing = resolvePricing(payload);
   const lines = [
     'Thanks for your visit',
     '',
-    `Hi ${customerName}, thanks for choosing ${businessName}. Your receipt is ready.`,
+    'Your appointment is complete.',
     '',
   ];
 
@@ -343,11 +354,10 @@ export function buildJobCompletedInvoiceEmailPlainText(
     lines.push(`Total: ${formatPriceCents(payload.totalCents ?? 0)}`, '');
   }
 
-  lines.push('View receipt:', payload.invoiceUrl);
-
-  if (payload.includeReviewHint && payload.reviewUrl?.trim()) {
-    lines.push('', 'Leave a review:', payload.reviewUrl.trim());
-  }
+  lines.push(
+    `${customerCompleteCtaLabel(payload)}:`,
+    customerCompleteUrl(payload)
+  );
 
   lines.push(
     '',
@@ -358,30 +368,6 @@ export function buildJobCompletedInvoiceEmailPlainText(
   );
 
   return lines.join('\n');
-}
-
-function buildReviewBlock(payload: JobCompletedInvoiceEmailPayload): string {
-  if (!payload.includeReviewHint) return '';
-
-  const reviewUrl = payload.reviewUrl?.trim();
-  if (!reviewUrl) {
-    return serviceLinkEmailFootnote(
-      'We hope you had a great experience. Your feedback helps us keep improving.'
-    );
-  }
-
-  const copyRow = `
-    <tr>
-      <td colspan="2" style="padding:0;">
-        ${serviceLinkEmailParagraph('If you have a moment, we would love to hear how your visit went.')}
-      </td>
-    </tr>
-  `.trim();
-
-  return `
-    ${serviceLinkEmailSection('Enjoyed your visit?', copyRow, { isFirst: false })}
-    ${serviceLinkEmailCta(reviewUrl, 'Leave a review', { fullWidth: true })}
-  `.trim();
 }
 
 function toEmailJobs(
@@ -403,7 +389,6 @@ export function buildJobCompletedInvoiceEmailHtml(
   payload: JobCompletedInvoiceEmailPayload
 ): string {
   const businessName = payload.businessName.trim() || 'your provider';
-  const customerName = payload.customerName.trim() || 'there';
   const when = visitWhenLabel(payload);
   const year = new Date().getFullYear();
   const multiJob = hasJobs(payload);
@@ -471,10 +456,11 @@ export function buildJobCompletedInvoiceEmailHtml(
 
   const bodyHtml = [
     ...sectionParts,
-    serviceLinkEmailCta(payload.invoiceUrl, 'View receipt', {
-      fullWidth: true,
-    }),
-    buildReviewBlock(payload),
+    serviceLinkEmailCta(
+      customerCompleteUrl(payload),
+      customerCompleteCtaLabel(payload),
+      { fullWidth: true }
+    ),
     serviceLinkEmailFootnote(
       'This link is personal to you. If you did not receive this service, you can ignore this email.'
     ),
@@ -482,16 +468,13 @@ export function buildJobCompletedInvoiceEmailHtml(
     .filter(Boolean)
     .join('');
 
-  const jobCount = multiJob ? payload.jobs.length : 0;
-  const subtitle = multiJob
-    ? `Hi ${customerName}, thanks for choosing ${businessName}. Your receipt for ${jobCount} jobs is ready to view online.`
-    : `Hi ${customerName}, thanks for choosing ${businessName}. Your receipt is ready to view online.`;
+  const subtitle = 'Your appointment is complete.';
 
   return wrapServiceLinkEmail({
-    title: 'Your receipt',
+    title: 'Your appointment',
     heading: 'Thanks for your visit',
     subtitle,
     bodyHtml,
-    footerHtml: `You received this email because ${businessName} completed your appointment.<br>&copy; ${year} ServiceLink.`,
+    footerHtml: `You received this email because ${escapeHtml(businessName)} completed your appointment.<br>&copy; ${year} ServiceLink.`,
   });
 }

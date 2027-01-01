@@ -58,8 +58,6 @@ export default async function PublicReviewPage({
     context.scheduledDate,
     context.scheduledStartTime
   );
-  const customerGreetingName =
-    context.customerDisplayName.split(/\s+/)[0] ?? 'there';
 
   return (
     <PublicReviewPageShell
@@ -67,7 +65,6 @@ export default async function PublicReviewPage({
       businessName={context.businessName}
       serviceName={context.serviceName}
       visitLine={visitLine}
-      customerGreetingName={customerGreetingName}
     />
   );
 }

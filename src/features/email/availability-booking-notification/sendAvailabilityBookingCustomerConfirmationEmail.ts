@@ -32,7 +32,9 @@ export async function sendAvailabilityBookingCustomerConfirmationEmail(
     return { sent: false, error: 'RESEND_API_KEY is not set' };
   }
 
-  const subject = getAvailabilityBookingCustomerSubject(businessName);
+  const subject = getAvailabilityBookingCustomerSubject(businessName, {
+    depositRequired: payload.depositRequired === true,
+  });
   const html = buildAvailabilityBookingEmailHtml(payload, {
     audience: 'customer',
     businessName,

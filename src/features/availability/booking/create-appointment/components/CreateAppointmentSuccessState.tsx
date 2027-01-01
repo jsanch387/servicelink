@@ -43,8 +43,12 @@ function SuccessCheckmark() {
 
 export function CreateAppointmentSuccessState({
   membershipId,
+  depositRequired = false,
+  hubUrl = null,
 }: {
   membershipId?: string | null;
+  depositRequired?: boolean;
+  hubUrl?: string | null;
 } = {}) {
   const doneHref = membershipId?.trim()
     ? ROUTES.DASHBOARD.SUBSCRIPTIONS_SUBSCRIBER(membershipId.trim())
@@ -57,13 +61,25 @@ export function CreateAppointmentSuccessState({
       </div>
 
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
-        Appointment confirmed
+        {depositRequired ? 'Appointment held' : 'Appointment confirmed'}
       </h1>
       <p className="mt-2 max-w-sm text-sm leading-relaxed text-zinc-400">
         {membershipId?.trim()
           ? 'You’re all set — this membership visit is on your calendar.'
-          : 'You’re all set — it’s on your calendar. Check Bookings for details.'}
+          : depositRequired
+            ? 'It’s on your calendar and the time is held. The customer was asked to pay the deposit.'
+            : 'You’re all set — it’s on your calendar. Check Bookings for details.'}
       </p>
+      {depositRequired && hubUrl ? (
+        <a
+          href={hubUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-4 cursor-pointer text-sm text-white underline decoration-white/30 underline-offset-2"
+        >
+          Open appointment hub
+        </a>
+      ) : null}
 
       <Button
         type="button"

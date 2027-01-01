@@ -38,14 +38,13 @@ export function buildReviewInviteEmailPlainText(
   payload: ReviewInviteEmailPayload
 ): string {
   const businessName = payload.businessName.trim() || 'your provider';
-  const customerName = payload.customerName.trim() || 'there';
   const serviceName = payload.serviceName.trim() || 'your appointment';
   const when = visitLine(payload.scheduledDate, payload.scheduledStartTime);
 
   return [
     'How did we do?',
     '',
-    `Hey ${customerName} — thanks again for choosing ${businessName}. We just finished your ${serviceName}, and we'd honestly love to know how it turned out.`,
+    `Thanks for choosing ${businessName}. We'd love to hear how it went.`,
     '',
     'Your visit',
     `— ${serviceName}`,
@@ -68,7 +67,6 @@ export function buildReviewInviteEmailHtml(
     payload.businessName.trim() || 'your provider'
   );
 
-  const customerName = escapeHtml(payload.customerName.trim() || 'there');
   const serviceName = escapeHtml(
     payload.serviceName.trim() || 'your appointment'
   );
@@ -108,7 +106,7 @@ export function buildReviewInviteEmailHtml(
                 <tr>
                   <td align="left" style="padding-bottom:24px;">
                     <p style="margin:0;font-size:15px;line-height:1.6;color:#9ca3af;">
-                      Hey ${customerName} — thanks again for choosing ${businessName}. We just finished your ${serviceName}, and we&apos;d honestly love to know how it turned out.
+                      Thanks for choosing ${businessName}. We&apos;d love to hear how it went.
                     </p>
                   </td>
                 </tr>

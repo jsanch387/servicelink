@@ -58,6 +58,7 @@ export interface BuildOwnerCreateAppointmentBodyArgs {
   visit: CreateAppointmentVisitState;
   jobs: CreateAppointmentJobSnapshot[];
   membershipId?: string | null;
+  requireDeposit?: boolean;
 }
 
 /**
@@ -82,6 +83,7 @@ export function buildOwnerCreateAppointmentBody(
     customerServiceLocation: locationType,
     applySale: membershipId ? false : visit.applySale,
     ...(membershipId ? { membershipId } : {}),
+    ...(args.requireDeposit && !membershipId ? { requireDeposit: true } : {}),
     customer: {
       fullName: visit.customer.fullName.trim(),
       email: visit.customer.email.trim(),

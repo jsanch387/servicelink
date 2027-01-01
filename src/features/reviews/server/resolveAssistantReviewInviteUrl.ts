@@ -128,6 +128,7 @@ export async function resolveAssistantReviewInviteUrl(
       const { data: refreshed, error: refreshError } = await db
         .from('review_invites')
         .update({
+          booking_id: bookingId,
           link_token_hash: linkTokenHash,
           expires_at: expiresAtFromNow(),
           last_notification_error: null,

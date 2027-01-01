@@ -156,6 +156,7 @@ describe('ensureReviewInviteRecordIfEligible', () => {
     ]?.value as { update: ReturnType<typeof vi.fn> };
     expect(refreshApi.update).toHaveBeenCalledWith(
       expect.objectContaining({
+        booking_id: 'booking-2',
         link_token_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
       })
     );

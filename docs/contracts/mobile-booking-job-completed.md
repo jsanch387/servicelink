@@ -1,6 +1,6 @@
 # Contract: Mobile — `job_completed` (Complete sheet / Phase 1)
 
-> **SMS (2026-08):** Completion persists fees, payment, invoice, and marks the booking complete. Receipt goes to SMS and/or email based on available contacts (both when both exist; short `/r/…` link when `short_code` exists). See [`../sms-outbound-paused.md`](../sms-outbound-paused.md).
+> **Completion messages:** Completion persists fees, payment, invoice, and marks the booking complete. SMS and/or email go out based on available contacts (both when both exist). The customer link prefers the appointment hub `/a/{code}`. If the hub URL cannot be built, it falls back to the receipt `/r/{shortCode}` or `/i/{invoicePublicToken}`. See [`../sms-outbound-paused.md`](../sms-outbound-paused.md) and [`src/features/appointment-hub/docs/FLOWS.md`](../../src/features/appointment-hub/docs/FLOWS.md).
 
 Owner closes out a field job from the **Complete** full-screen sheet: add fees, collect balance, tap **Complete**. This is **cycle 2** of the extended booking lifecycle — payment close-out, invoice, and customer notification.
 
@@ -23,7 +23,7 @@ After opening **Complete** from a confirmed booking, mobile shows the Complete s
 | 2    | Add fee (label + dollars)                   | `sessionFees[]` in request                                                           |
 | 3    | Collect balance (Tap to Pay / Mark as paid) | `sessionPayment` in request                                                          |
 | 4    | Tap **Complete**                            | `POST …/actions` `job_completed`                                                     |
-| 5    | Success                                     | Booking leaves Next Up; customer gets **email** with invoice link when email on file |
+| 5    | Success                                     | Booking leaves Next Up; customer gets SMS and/or email with the appointment hub link |
 
 **Golden rule:** DB commit first; SMS/email best-effort second. Notification failure does **not** roll back completion.
 
@@ -185,10 +185,10 @@ Disable **Complete** until local `amountDueCents === 0`.
 
 ## Customer notification (what the owner’s customer receives)
 
-- **SMS (primary):** `{Business}: Your receipt is ready: {link}` (+ soft review ask when eligible). Link prefers `/r/{shortCode}`.
-- **Email (fallback):** Same intent, only if SMS skipped/failed
-- **Link:** `/r/{shortCode}` when available (fallback `/i/{invoicePublicToken}`) — HTML receipt + review button when eligible
-- **Never both** SMS and email on the same completion
+- **SMS:** `{Business}: Your appointment is complete.` then `View appointment: {hubUrl}`. When a review is being asked for, a blank line and `We'd greatly appreciate a review.`
+- **Email:** Subject `Your appointment with {shop} is complete`. CTA **View appointment** when the hub URL exists, else **View receipt**.
+- **Link:** `/a/{code}` when the hub URL can be built. Fallback `/r/{shortCode}` or `/i/{invoicePublicToken}`.
+- SMS and email both send when both contacts exist.
 
 ---
 
@@ -218,7 +218,7 @@ curl -sS -X POST "$ORIGIN/api/availability/bookings/$BOOKING_ID/actions" \
   }'
 ```
 
-Verify: booking completed, fee lines + invoice row in DB, `invoicePublicToken` in response, SMS contains `/r/` (or `/i/`) link, page loads.
+Verify: booking completed, fee lines + invoice row in DB, `invoicePublicToken` in response, SMS contains `/a/` (or receipt fallback) link, hub page loads.
 
 ---
 

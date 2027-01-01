@@ -1,4 +1,9 @@
 /**
+ * GET /api/availability/bookings/[id]
+ *
+ * Requires bookings.read. Returns one booking in the list display shape,
+ * including `payment` so cancel can see a collected online deposit.
+ *
  * PATCH /api/availability/bookings/[id]
  *
  * Requires bookings.write. Status and reschedule writes use the service-role
@@ -25,6 +30,12 @@ import {
 } from '@/features/availability/services/bookingService';
 import { syncBookingPaymentTaxAfterDiscount } from '@/features/availability/booking/server/syncBookingPaymentTaxAfterDiscount';
 import { completeBookingWithSideEffects } from '@/features/availability/services/completeBookingWithSideEffects';
+import { cancelBookingWithDeposit } from '@/features/availability/booking/server/cancelBookingWithDeposit';
+import { loadOwnerBookingDisplay } from '@/features/availability/booking/server/loadOwnerBookingDisplay';
+import {
+  BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+  selectWithOptionalRefundColumns,
+} from '@/features/availability/booking/server/bookingPaymentRefundColumns';
 import { getReviewInviteRequestId } from '@/features/reviews/server/reviewInviteRouteLog';
 import { requireBusinessPermission } from '@/features/team/server/requireBusinessPermission';
 import { getAuthenticatedUser } from '@/libs/api/getAuthenticatedUser';
@@ -39,14 +50,18 @@ async function loadPaymentRowForBooking(
   supabase: SupabaseClient,
   bookingId: string
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabase as any)
-    .from('booking_payments')
-    .select(
-      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents'
-    )
-    .eq('booking_id', bookingId)
-    .maybeSingle();
+  const { data } = await selectWithOptionalRefundColumns({
+    columns:
+      'payment_status, payment_method_selected, currency, total_amount_cents, paid_online_amount_cents, remaining_amount_cents, required_online_amount_cents, tax_cents, tax_rate_bps, tip_cents, session_payment_amount_cents, session_fees_total_cents, session_discounts_total_cents',
+    refundColumns: BOOKING_PAYMENT_REFUND_DISPLAY_COLUMNS,
+    select: columns =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from('booking_payments')
+        .select(columns)
+        .eq('booking_id', bookingId)
+        .maybeSingle(),
+  });
 
   return data as {
     payment_status: string | null;
@@ -55,12 +70,16 @@ async function loadPaymentRowForBooking(
     total_amount_cents: number | null;
     paid_online_amount_cents: number | null;
     remaining_amount_cents: number | null;
+    required_online_amount_cents?: number | null;
     tax_cents?: number | null;
     tax_rate_bps?: number | null;
     tip_cents?: number | null;
     session_payment_amount_cents?: number | null;
     session_fees_total_cents?: number | null;
     session_discounts_total_cents?: number | null;
+    deposit_resolution?: string | null;
+    refunded_amount_cents?: number | null;
+    refund_status?: string | null;
   } | null;
 }
 
@@ -70,6 +89,60 @@ async function getWritableBusinessId(supabase: SupabaseClient<Database>) {
     return { error: resolved.error, status: resolved.status };
   }
   return { businessId: resolved.businessId };
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: bookingId } = await params;
+    if (!bookingId?.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'Booking ID required' },
+        { status: 400 }
+      );
+    }
+
+    const auth = await getAuthenticatedUser(request);
+    if ('error' in auth) {
+      return NextResponse.json(
+        { success: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
+
+    const resolved = await requireBusinessPermission(
+      auth.supabase,
+      'bookings.read'
+    );
+    if (!resolved.ok) {
+      return NextResponse.json(
+        { success: false, error: resolved.error },
+        { status: resolved.status }
+      );
+    }
+
+    const loaded = await loadOwnerBookingDisplay(auth.supabase, {
+      businessId: resolved.businessId,
+      bookingId: bookingId.trim(),
+      actor: resolved.context,
+    });
+    if (!loaded.ok) {
+      return NextResponse.json(
+        { success: false, error: loaded.error },
+        { status: loaded.httpStatus }
+      );
+    }
+
+    return NextResponse.json({ success: true, data: loaded.booking });
+  } catch (err) {
+    console.error('[API] GET /api/availability/bookings/[id]:', err);
+    return NextResponse.json(
+      { success: false, error: 'Failed to load booking' },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PATCH(
@@ -196,9 +269,14 @@ export async function PATCH(
           { status: approved.httpStatus }
         );
       }
+      const payment = await loadPaymentRowForBooking(admin, bookingId.trim());
       return NextResponse.json({
         success: true,
-        data: mapBookingRowToDisplay(approved.row),
+        data: attachPaymentSummaryToDisplay(
+          mapBookingRowToDisplay(approved.row),
+          approved.row,
+          payment
+        ),
       });
     }
 
@@ -226,6 +304,49 @@ export async function PATCH(
           data: mapBookingRowToDisplay(denied.row),
         });
       }
+    }
+
+    if (status === 'cancelled') {
+      const rawResolution = body.depositResolution;
+      const depositResolution =
+        rawResolution === 'refund' || rawResolution === 'keep'
+          ? rawResolution
+          : null;
+      if (
+        rawResolution != null &&
+        rawResolution !== 'refund' &&
+        rawResolution !== 'keep'
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'depositResolution must be "refund" or "keep".',
+          },
+          { status: 400 }
+        );
+      }
+
+      const cancelled = await cancelBookingWithDeposit(admin, {
+        businessId,
+        bookingId: bookingId.trim(),
+        depositResolution,
+      });
+      if (!cancelled.ok) {
+        return NextResponse.json(
+          { success: false, error: cancelled.error },
+          { status: cancelled.httpStatus }
+        );
+      }
+
+      const payment = await loadPaymentRowForBooking(admin, bookingId.trim());
+      return NextResponse.json({
+        success: true,
+        data: attachPaymentSummaryToDisplay(
+          mapBookingRowToDisplay(cancelled.row),
+          cancelled.row,
+          payment
+        ),
+      });
     }
 
     // Completion runs the shared lifecycle path (status + maintenance + the

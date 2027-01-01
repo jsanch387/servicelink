@@ -241,6 +241,75 @@ describe('CalendarListView', () => {
 
     expect(screen.getByText('No appointments assigned to you.')).toBeTruthy();
   });
+
+  it('shows Deposit due on the list for an unpaid owner deposit', () => {
+    render(
+      <CalendarListView
+        events={[
+          {
+            id: 'bk-deposit',
+            dateKey: booking.date,
+            startMin: 840,
+            endMin: 930,
+            title: 'Sam Patel',
+            subtitle: 'Full Detail',
+            status: 'confirmed',
+            booking: {
+              ...booking,
+              payment: {
+                paymentStatus: 'awaiting_payment',
+                paymentMethodSelected: 'none',
+                currency: 'usd',
+                totalAmountCents: 77900,
+                paidOnlineAmountCents: 0,
+                remainingAmountCents: 77900,
+                requiredOnlineAmountCents: 5000,
+              },
+            },
+          },
+        ]}
+        onSelectEvent={vi.fn()}
+      />
+    );
+
+    expect(screen.getAllByText('Deposit due').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Confirmed')).toBeNull();
+  });
+
+  it('shows Deposit paid on the list after the customer pays', () => {
+    render(
+      <CalendarListView
+        events={[
+          {
+            id: 'bk-deposit-paid',
+            dateKey: booking.date,
+            startMin: 840,
+            endMin: 930,
+            title: 'Sam Patel',
+            subtitle: 'Full Detail',
+            status: 'confirmed',
+            booking: {
+              ...booking,
+              payment: {
+                paymentStatus: 'deposit_paid',
+                paymentMethodSelected: 'none',
+                currency: 'usd',
+                totalAmountCents: 77900,
+                paidOnlineAmountCents: 5000,
+                remainingAmountCents: 72900,
+                requiredOnlineAmountCents: 5000,
+              },
+            },
+          },
+        ]}
+        onSelectEvent={vi.fn()}
+      />
+    );
+
+    expect(screen.getAllByText('Deposit paid').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Confirmed')).toBeNull();
+    expect(screen.queryByText('Deposit due')).toBeNull();
+  });
 });
 
 describe('CalendarWeekView', () => {
@@ -275,6 +344,42 @@ describe('CalendarWeekView', () => {
     expect(screen.queryByText('+2 more')).toBeNull();
     await user.click(screen.getByRole('button', { name: '+1 more' }));
     expect(onSelectDay).toHaveBeenCalledWith('2026-09-16');
+  });
+
+  it('shows Deposit due on the week block for an unpaid owner deposit', () => {
+    render(
+      <CalendarWeekView
+        weekKeys={weekKeys('2026-09-16')}
+        events={[
+          {
+            id: 'bk-deposit',
+            dateKey: '2026-09-16',
+            startMin: 540,
+            endMin: 960,
+            title: 'Sam Patel',
+            subtitle: 'Full Detail',
+            status: 'confirmed',
+            booking: {
+              ...booking,
+              date: '2026-09-16',
+              payment: {
+                paymentStatus: 'awaiting_payment',
+                paymentMethodSelected: 'none',
+                currency: 'usd',
+                totalAmountCents: 77900,
+                paidOnlineAmountCents: 0,
+                remainingAmountCents: 77900,
+                requiredOnlineAmountCents: 5000,
+              },
+            },
+          },
+        ]}
+        onSelectDay={vi.fn()}
+        onSelectEvent={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Deposit due/)).toBeTruthy();
   });
 });
 
@@ -318,5 +423,42 @@ describe('CalendarMonthView', () => {
       name: 'Open 2026-09-16, time off',
     });
     expect(dayButton.closest('[data-time-off="true"]')).toBeTruthy();
+  });
+
+  it('shows Deposit due on the month chip for an unpaid owner deposit', () => {
+    render(
+      <CalendarMonthView
+        monthKey="2026-09-01"
+        gridKeys={monthGridKeys('2026-09-16')}
+        events={[
+          {
+            id: 'bk-deposit',
+            dateKey: '2026-09-16',
+            startMin: 840,
+            endMin: 930,
+            title: 'Sam Patel',
+            subtitle: 'Full Detail',
+            status: 'confirmed',
+            booking: {
+              ...booking,
+              date: '2026-09-16',
+              payment: {
+                paymentStatus: 'awaiting_payment',
+                paymentMethodSelected: 'none',
+                currency: 'usd',
+                totalAmountCents: 77900,
+                paidOnlineAmountCents: 0,
+                remainingAmountCents: 77900,
+                requiredOnlineAmountCents: 5000,
+              },
+            },
+          },
+        ]}
+        onSelectDay={vi.fn()}
+        onSelectEvent={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Deposit due/)).toBeTruthy();
   });
 });

@@ -5,14 +5,18 @@ import type { NextRequest } from 'next/server';
  * Never trust for auth — only for abuse throttling.
  */
 export function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for');
+  return getClientIpFromHeaders(request.headers);
+}
+
+export function getClientIpFromHeaders(headers: Headers): string {
+  const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
     if (first) return sanitizeIpToken(first);
   }
-  const real = request.headers.get('x-real-ip')?.trim();
+  const real = headers.get('x-real-ip')?.trim();
   if (real) return sanitizeIpToken(real);
-  const cf = request.headers.get('cf-connecting-ip')?.trim();
+  const cf = headers.get('cf-connecting-ip')?.trim();
   if (cf) return sanitizeIpToken(cf);
   return 'unknown';
 }

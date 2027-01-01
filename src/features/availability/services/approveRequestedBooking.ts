@@ -4,6 +4,7 @@
  */
 
 import type { BookingRow } from '@/features/availability/booking/dashboard/utils/mapBookingRowToDisplay';
+import { attachApprovedRequestDeposit } from '@/features/availability/booking/server/attachApprovedRequestDeposit';
 import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -42,7 +43,11 @@ export async function approveRequestedBooking(
 
   if (data) {
     const row = data as BookingRow;
-    await notifyCustomerAppointmentRequestApproved(supabase, row);
+    const deposit = await attachApprovedRequestDeposit(supabase, {
+      businessId,
+      bookingId,
+    });
+    await notifyCustomerAppointmentRequestApproved(supabase, row, deposit);
     return { ok: true, row };
   }
 

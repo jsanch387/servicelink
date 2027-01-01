@@ -150,7 +150,7 @@ function PricingTotals({
         ) : null}
         <div
           className={`flex items-baseline justify-between gap-3 ${
-            showAdjustment ? 'mt-2 border-t border-white/[0.06] pt-2' : ''
+            showAdjustment ? 'mt-2' : ''
           }`}
         >
           <span className="font-medium text-white">Total</span>

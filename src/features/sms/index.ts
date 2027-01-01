@@ -14,7 +14,10 @@ export type {
 } from './services/sendAndRecordSms';
 
 export {
+  buildBookingCanceledSms,
   buildBookingConfirmedSms,
+  buildBookingDepositReceivedSms,
+  buildBookingDepositRequiredSms,
   buildBookingRequestApprovedSms,
   buildBookingRequestDeniedSms,
   buildBookingRequestExpiredSms,

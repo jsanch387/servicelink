@@ -11,6 +11,9 @@ import {
 import { loadPublicBookingServiceLocation } from '@/features/business-profile/server/loadPrimaryServiceArea';
 import { loadOwnerBookingSale } from '@/features/marketing/server/loadOwnerBookingSale';
 import { getOnboardingState } from '@/features/onboarding/utils/onboardingHelpers';
+import { ownerCreateDepositLockReason } from '@/features/availability/booking/utils/ownerCreateDepositAvailability';
+import { paymentAccountsOf } from '@/features/payments/server/paymentAccountsQuery';
+import { isStripeConnectReady } from '@/features/payments/utils/isStripeConnectReady';
 import { loadQuoteServiceCatalog } from '@/features/quotes/server/loadQuoteServiceCatalog';
 import { getServiceCategories } from '@/features/services/categories/api/getServiceCategories';
 import { requireDashboardPageAccess } from '@/features/team/server/requireDashboardPageAccess';
@@ -314,6 +317,7 @@ export default async function NewAppointmentPage({
     membershipVisit,
     customerPrefill,
     taxRow,
+    paymentAccountRow,
   ] = await Promise.all([
     loadQuoteServiceCatalog(supabase, business.id),
     getServiceCategories(business.id),
@@ -327,14 +331,44 @@ export default async function NewAppointmentPage({
     ),
     supabase
       .from('payment_settings')
-      .select('tax_enabled, tax_rate_bps')
+      .select(
+        'tax_enabled, tax_rate_bps, deposit_type, deposit_value, payments_enabled, deposits_enabled'
+      )
+      .eq('business_id', business.id)
+      .maybeSingle(),
+    paymentAccountsOf(supabase)
+      .select('onboarding_status, charges_enabled')
       .eq('business_id', business.id)
       .maybeSingle(),
   ]);
   const salesTax = taxRow.data as {
     tax_enabled?: boolean | null;
     tax_rate_bps?: number | null;
+    deposit_type?: string | null;
+    deposit_value?: number | null;
+    payments_enabled?: boolean | null;
+    deposits_enabled?: boolean | null;
   } | null;
+  const depositType =
+    salesTax?.deposit_type === 'fixed' || salesTax?.deposit_type === 'percent'
+      ? salesTax.deposit_type
+      : 'percent';
+  const depositValueRaw = Number(salesTax?.deposit_value);
+  const depositValue = Number.isFinite(depositValueRaw)
+    ? Math.max(0, Math.round(depositValueRaw))
+    : 0;
+  const depositLockedReason = ownerCreateDepositLockReason({
+    hasProAccess: !isFreeTier,
+    paymentsEnabled: salesTax?.payments_enabled === true,
+    stripeReady: isStripeConnectReady(
+      paymentAccountRow.data as {
+        onboarding_status?: string | null;
+        charges_enabled?: boolean | null;
+      } | null
+    ),
+    depositsEnabled: salesTax?.deposits_enabled === true,
+    depositValue,
+  });
 
   const serviceLocation = await loadPublicBookingServiceLocation(
     supabase,
@@ -358,6 +392,9 @@ export default async function NewAppointmentPage({
       salesTaxRateBps={
         typeof salesTax?.tax_rate_bps === 'number' ? salesTax.tax_rate_bps : 0
       }
+      depositType={depositType}
+      depositValue={depositValue}
+      depositLockedReason={depositLockedReason}
     />
   );
 }

@@ -23,6 +23,14 @@ export interface BookingSmsContext {
   scheduledDate: string;
   /** HH:mm 24h wall time */
   startTime: string;
+  /** Public appointment hub URL, when the visit already has a short link. */
+  hubUrl?: string | null;
+}
+
+function withAppointmentHubLink(body: string, hubUrl?: string | null): string {
+  const url = hubUrl?.trim();
+  if (!url) return body;
+  return `${body}\nView your appointment: ${url}`;
 }
 
 /** Formats a `YYYY-MM-DD` date as e.g. "Mon, Jun 15" without timezone drift. */
@@ -52,7 +60,46 @@ export function buildBookingConfirmedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `Your appointment with ${name} is confirmed for ${date} at ${time}.`
+    withAppointmentHubLink(
+      `Your appointment with ${name} is confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
+  );
+}
+
+function formatSmsMoney(cents: number): string {
+  const dollars = Math.max(0, cents) / 100;
+  return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;
+}
+
+/** Owner created the visit and a deposit is required to hold the time. */
+export function buildBookingDepositRequiredSms(
+  ctx: BookingSmsContext & { depositCents: number }
+): string {
+  const { date, time } = formatDateAndTime(ctx);
+  const name = smsBusinessName(ctx.businessName);
+  const amount = formatSmsMoney(ctx.depositCents);
+  const hubUrl = ctx.hubUrl?.trim();
+  const payLine = hubUrl
+    ? `A ${amount} deposit is requested to confirm: ${hubUrl}`
+    : `A ${amount} deposit is requested to confirm.`;
+  return withOptOut(
+    `Your appointment with ${name} is pending for ${date} at ${time}. ${payLine}`
+  );
+}
+
+/** Sent after the customer pays the hub deposit. */
+export function buildBookingDepositReceivedSms(
+  ctx: BookingSmsContext & { depositCents: number }
+): string {
+  const { date, time } = formatDateAndTime(ctx);
+  const name = smsBusinessName(ctx.businessName);
+  const amount = formatSmsMoney(ctx.depositCents);
+  return withOptOut(
+    withAppointmentHubLink(
+      `Your ${amount} deposit with ${name} is received. Your appointment is confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
   );
 }
 
@@ -61,7 +108,10 @@ export function buildBookingRequestReceivedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `We received your appointment request with ${name} for ${date} at ${time}. We'll text you when it's confirmed.`
+    withAppointmentHubLink(
+      `We received your appointment request with ${name} for ${date} at ${time}. We'll text you when it's confirmed.`,
+      ctx.hubUrl
+    )
   );
 }
 
@@ -79,7 +129,10 @@ export function buildBookingRequestApprovedSms(ctx: BookingSmsContext): string {
   const { date, time } = formatDateAndTime(ctx);
   const name = smsBusinessName(ctx.businessName);
   return withOptOut(
-    `Your appointment with ${name} was confirmed for ${date} at ${time}.`
+    withAppointmentHubLink(
+      `Your appointment with ${name} was confirmed for ${date} at ${time}.`,
+      ctx.hubUrl
+    )
   );
 }
 
@@ -98,6 +151,33 @@ export function buildBookingReminderSms(ctx: BookingSmsContext): string {
   return withOptOut(
     `Reminder: Your appointment with ${name} is coming up on ${date} at ${time}.`
   );
+}
+
+/** Sent when a confirmed appointment is canceled. */
+export function buildBookingCanceledSms(
+  ctx: BookingSmsContext & {
+    depositCents?: number | null;
+    depositResolution?: 'refunded' | 'kept' | null;
+    refundPending?: boolean;
+  }
+): string {
+  const { date, time } = formatDateAndTime(ctx);
+  const name = smsBusinessName(ctx.businessName);
+  const lead = `Your appointment with ${name} for ${date} at ${time} was canceled.`;
+  const depositCents = Math.max(0, Math.round(ctx.depositCents ?? 0));
+  if (depositCents > 0 && ctx.depositResolution === 'refunded') {
+    const amount = formatSmsMoney(depositCents);
+    const deposit = ctx.refundPending
+      ? `Your ${amount} deposit refund is on the way.`
+      : `Your ${amount} deposit will be refunded.`;
+    return withOptOut(`${lead} ${deposit}`);
+  }
+  if (depositCents > 0 && ctx.depositResolution === 'kept') {
+    return withOptOut(
+      `${lead} The ${formatSmsMoney(depositCents)} deposit was kept.`
+    );
+  }
+  return withOptOut(lead);
 }
 
 /** Sent when the owner moves a confirmed appointment to a new date or time. */
@@ -166,11 +246,6 @@ export function buildJobCompletedSms(ctx: { businessName: string }): string {
   return withOptOut(`${name} has completed your appointment. Thank you!`);
 }
 
-/**
- * Receipt SMS when an invoice link is issued on job complete.
- * When review-eligible, soft-ask in the same text (CTA lives on the receipt page —
- * no separate review SMS / review URL).
- */
 /** Customer bill link. Same `/b/` URL as the invoice email. */
 export function buildCustomerInvoiceSms(ctx: {
   businessName: string;
@@ -185,24 +260,28 @@ export function buildCustomerInvoiceSms(ctx: {
   );
 }
 
+/** Completion SMS. Prefer the appointment hub so receipt and review live in one place. */
 export function buildJobCompletedInvoiceSms(ctx: {
   businessName: string;
-  invoiceUrl: string;
+  appointmentUrl: string;
   includeReviewHint?: boolean;
 }): string {
   const name = smsBusinessName(ctx.businessName);
-  if (ctx.includeReviewHint) {
-    return withOptOut(
-      `${name}: Your receipt is ready: ${ctx.invoiceUrl}\nIf you can please leave us a review, we would appreciate that.`
-    );
-  }
-  return withOptOut(`${name}: Your receipt is ready: ${ctx.invoiceUrl}`);
+  const url = ctx.appointmentUrl.trim();
+  const completeLine = url
+    ? `${name}: Your appointment is complete.\nView appointment: ${url}`
+    : `${name}: Your appointment is complete.`;
+  return withOptOut(
+    ctx.includeReviewHint
+      ? `${completeLine}\n\nWe'd greatly appreciate a review.`
+      : completeLine
+  );
 }
 
 /**
  * Standalone review invite SMS (non-receipt paths only).
- * Prefer {@link buildJobCompletedInvoiceSms} with `includeReviewHint` when a
- * receipt is also being sent — avoid double-texting.
+ * Prefer {@link buildJobCompletedInvoiceSms} when a completion text is also
+ * being sent — avoid double-texting.
  */
 export function buildReviewRequestSms(ctx: {
   businessName: string;

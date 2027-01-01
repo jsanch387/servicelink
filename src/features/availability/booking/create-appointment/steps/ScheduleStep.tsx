@@ -5,6 +5,7 @@ import { TimeSlotGrid } from '@/features/availability/booking/components/TimeSlo
 import type { ExistingBooking } from '@/features/availability/booking/types';
 import type { WeeklySchedule } from '@/features/availability/types/availability';
 import { toLocalYYYYMMDD } from '@/features/availability/utils/minimumNotice';
+import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useMemo } from 'react';
 import {
   countBookingsOnDate,
@@ -48,15 +49,6 @@ export function ScheduleStep({
     [scheduledDate]
   );
   const minDate = useMemo(() => getTodayAtMidnight(), []);
-
-  const selectedDateLabel = useMemo(() => {
-    if (!selectedDate) return null;
-    return selectedDate.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    });
-  }, [selectedDate]);
 
   const sameDayHeadsUp = useMemo(
     () =>
@@ -105,21 +97,21 @@ export function ScheduleStep({
           minDate={minDate}
           onSelectDate={handleSelectDate}
         />
-        {selectedDateLabel ? (
-          <p className="px-0.5 text-xs text-zinc-500">
-            Selected · {selectedDateLabel}
-          </p>
+        {sameDayHeadsUp ? (
+          <div
+            className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"
+            role="status"
+          >
+            <InformationCircleIcon
+              className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400"
+              aria-hidden
+            />
+            <p className="text-sm leading-snug text-zinc-300">
+              {sameDayHeadsUp}
+            </p>
+          </div>
         ) : null}
       </div>
-
-      {sameDayHeadsUp ? (
-        <div
-          className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3"
-          role="status"
-        >
-          <p className="text-sm leading-snug text-zinc-300">{sameDayHeadsUp}</p>
-        </div>
-      ) : null}
 
       <TimeSlotGrid
         selectedDate={selectedDate}

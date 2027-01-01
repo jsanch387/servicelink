@@ -10,7 +10,6 @@ export type PublicReviewPageShellProps = {
   businessName: string;
   serviceName: string;
   visitLine?: string;
-  customerGreetingName?: string;
 };
 
 export function PublicReviewPageShell({
@@ -18,10 +17,8 @@ export function PublicReviewPageShell({
   businessName,
   serviceName,
   visitLine,
-  customerGreetingName,
 }: PublicReviewPageShellProps) {
   const [submitted, setSubmitted] = useState(false);
-  const greeting = customerGreetingName?.trim() || 'there';
 
   return (
     <PublicReviewPageLayout
@@ -30,17 +27,13 @@ export function PublicReviewPageShell({
       centerContent={submitted}
     >
       {submitted ? (
-        <PublicReviewSuccessCard
-          businessName={businessName}
-          customerGreetingName={greeting}
-        />
+        <PublicReviewSuccessCard businessName={businessName} />
       ) : (
         <PublicReviewForm
           token={token}
           businessName={businessName}
           serviceName={serviceName}
           visitLine={visitLine}
-          customerGreetingName={customerGreetingName}
           onSubmitted={() => setSubmitted(true)}
         />
       )}

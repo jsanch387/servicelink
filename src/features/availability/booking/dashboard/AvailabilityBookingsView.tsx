@@ -208,14 +208,23 @@ export function AvailabilityBookingsView({
       return;
     }
     setSelectedBooking(prev =>
-      prev && prev.id === id ? { ...prev, status: 'confirmed' } : prev
+      prev && prev.id === id
+        ? { ...prev, ...(result.booking ?? {}), status: 'confirmed' }
+        : prev
     );
   };
 
-  const handleCancel = async (id: string) => {
+  const handleCancel = async (
+    id: string,
+    depositResolution?: 'refund' | 'keep'
+  ) => {
     setUpdateError(null);
     setUpdatingId(id);
-    const result = await updateBookingStatus(id, 'cancelled');
+    const result = await updateBookingStatus(
+      id,
+      'cancelled',
+      depositResolution
+    );
     setUpdatingId(null);
     if (!result.success) {
       const denying =

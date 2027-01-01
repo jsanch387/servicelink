@@ -1,35 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { loadPublicReviewInviteByToken } from './loadPublicReviewInviteByToken';
+import {
+  loadPublicReviewInviteByToken,
+  type PublicReviewInviteContext,
+} from './loadPublicReviewInviteByToken';
 import { notifyOwnerForReviewSubmitted } from './notifyOwnerForReviewSubmitted';
 import type { SubmitReviewBody } from './validateSubmitReviewBody';
 export type SubmitPublicReviewResult =
   | { ok: true }
   | { ok: false; status: number; error: string };
 
-export async function submitPublicReview(
+export async function submitPublicReviewFromContext(
   supabase: SupabaseClient,
-  body: SubmitReviewBody
+  context: PublicReviewInviteContext,
+  input: { rating: number; body: string }
 ): Promise<SubmitPublicReviewResult> {
-  const loaded = await loadPublicReviewInviteByToken(supabase, body.token);
-  if (!loaded.ok) {
-    const status =
-      loaded.reason === 'invalid_token'
-        ? 400
-        : loaded.reason === 'expired'
-          ? 410
-          : loaded.reason === 'already_submitted'
-            ? 409
-            : 404;
-    const messages: Record<typeof loaded.reason, string> = {
-      invalid_token: 'Invalid review link',
-      not_found: 'Review link not found',
-      expired: 'This review link has expired',
-      already_submitted: 'You already submitted a review for this visit',
-    };
-    return { ok: false, status, error: messages[loaded.reason] };
-  }
-
-  const { context } = loaded;
   const authorName = context.customerDisplayName.trim().slice(0, 120);
   if (!authorName) {
     return {
@@ -49,8 +33,8 @@ export async function submitPublicReview(
       booking_id: context.bookingId,
       review_invite_id: context.inviteId,
       customer_id: context.customerId,
-      rating: body.rating,
-      body: body.body,
+      rating: input.rating,
+      body: input.body,
       author_display_name: authorName,
       is_hidden: false,
     })
@@ -116,4 +100,33 @@ export async function submitPublicReview(
   }
 
   return { ok: true };
+}
+
+export async function submitPublicReview(
+  supabase: SupabaseClient,
+  body: SubmitReviewBody
+): Promise<SubmitPublicReviewResult> {
+  const loaded = await loadPublicReviewInviteByToken(supabase, body.token);
+  if (!loaded.ok) {
+    const status =
+      loaded.reason === 'invalid_token'
+        ? 400
+        : loaded.reason === 'expired'
+          ? 410
+          : loaded.reason === 'already_submitted'
+            ? 409
+            : 404;
+    const messages: Record<typeof loaded.reason, string> = {
+      invalid_token: 'Invalid review link',
+      not_found: 'Review link not found',
+      expired: 'This review link has expired',
+      already_submitted: 'You already submitted a review for this visit',
+    };
+    return { ok: false, status, error: messages[loaded.reason] };
+  }
+
+  return submitPublicReviewFromContext(supabase, loaded.context, {
+    rating: body.rating,
+    body: body.body,
+  });
 }

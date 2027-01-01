@@ -31,6 +31,10 @@ export function notificationMinimalDisplayTitle(
     return 'Invoice paid';
   }
 
+  if (blob.includes('appointment_deposit_paid')) {
+    return 'Deposit paid';
+  }
+
   if (blob.includes('payment') && blob.includes('fail')) {
     return 'Payment failed';
   }

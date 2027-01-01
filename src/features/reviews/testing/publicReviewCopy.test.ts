@@ -11,14 +11,14 @@ describe('publicReviewCopy', () => {
     );
   });
 
-  it('intro uses first name and service', () => {
+  it('intro stays short and skips the customer name and service', () => {
     const intro = reviewFormIntro({
-      greetingName: 'Alex',
       businessName: 'Black Label Auto',
-      serviceName: 'Full detail',
     });
-    expect(intro).toContain('Hey Alex');
-    expect(intro).toContain('Black Label Auto');
-    expect(intro).toContain('Full detail');
+    expect(intro).toBe(
+      "Thanks for choosing Black Label Auto. We'd love to hear how it went."
+    );
+    expect(intro).not.toContain('Hey');
+    expect(intro).not.toContain('Full detail');
   });
 });

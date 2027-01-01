@@ -1,4 +1,7 @@
-import { buildAvailabilityBookingEmailHtml } from '@/features/email/availability-booking-notification/availabilityBookingNotificationTemplate';
+import {
+  buildAvailabilityBookingEmailHtml,
+  getAvailabilityBookingCustomerSubject,
+} from '@/features/email/availability-booking-notification/availabilityBookingNotificationTemplate';
 import type { AvailabilityBookingNotificationPayload } from '@/features/email/availability-booking-notification/types';
 import { describe, expect, it } from 'vitest';
 
@@ -80,6 +83,52 @@ describe('buildAvailabilityBookingEmailHtml — booking + payments', () => {
     expect(html).toContain('Summer Sale — 35% off');
     expect(html).toContain('-$52.50');
     expect(html).toContain('email-discount-line');
+  });
+
+  it('asks the customer to pay a deposit when one is required', () => {
+    const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+    const html = buildAvailabilityBookingEmailHtml(
+      {
+        ...basePayload(),
+        hubUrl,
+        depositRequired: true,
+        depositAmountCents: 5000,
+      },
+      { audience: 'customer', businessName: 'Acme Detail' }
+    );
+    expect(html).toContain('Deposit requested to confirm');
+    expect(html).toContain('A $50.00 deposit is requested to confirm.');
+    expect(html).toContain('Pay deposit');
+    expect(html).toContain('margin:6px 0 0 0');
+    expect(html).toContain(`href="${hubUrl}"`);
+    expect(html).toContain('style="margin:24px 0 0 0;"');
+    expect(html).toContain('display:block');
+    expect(
+      getAvailabilityBookingCustomerSubject('Black Label Detailing', {
+        depositRequired: true,
+      })
+    ).toBe('A deposit is required');
+  });
+
+  it('adds a view appointment button on the customer email only', () => {
+    const hubUrl = 'https://myservicelink.app/a/AbCdEfGh1234';
+    const customerHtml = buildAvailabilityBookingEmailHtml(
+      { ...basePayload(), hubUrl },
+      { audience: 'customer', businessName: 'Acme Detail' }
+    );
+    const ownerHtml = buildAvailabilityBookingEmailHtml(
+      { ...basePayload(), hubUrl },
+      {
+        audience: 'owner',
+        dashboardBookingsUrl: 'https://example.com/bookings',
+      }
+    );
+    expect(customerHtml).toContain(`href="${hubUrl}"`);
+    expect(customerHtml).toContain('View appointment');
+    expect(customerHtml).toContain('style="margin:24px 0 0 0;"');
+    expect(customerHtml).toContain('display:block');
+    expect(ownerHtml).not.toContain(hubUrl);
+    expect(ownerHtml).toContain('View in dashboard');
   });
 
   it('includes appointment total inside Service details (no separate Price details section)', () => {
@@ -448,6 +497,35 @@ describe('buildAvailabilityBookingEmailHtml — service location', () => {
     expect(ownerHtml).toContain('+1 (512) 555-1234');
     expect(ownerHtml).toContain('When &amp; where');
     expect(ownerHtml).toContain('2 jobs');
+  });
+
+  it('uses singular job copy for a one-job appointment email', () => {
+    const payload = {
+      ...basePayload(),
+      createdByOwner: true,
+      jobs: [
+        {
+          serviceName: 'Full detail',
+          servicePriceCents: 150_00,
+          durationMinutes: 120,
+          totalPriceCents: 150_00,
+        },
+      ],
+    };
+
+    const ownerHtml = buildAvailabilityBookingEmailHtml(payload, {
+      audience: 'owner',
+      dashboardBookingsUrl: 'https://example.com/bookings',
+    });
+    expect(ownerHtml).toContain('1 job');
+    expect(ownerHtml).not.toContain('1 jobs');
+
+    const customerHtml = buildAvailabilityBookingEmailHtml(payload, {
+      audience: 'customer',
+      businessName: 'Acme Detail',
+    });
+    expect(customerHtml).toContain('Acme Detail · 1 job');
+    expect(customerHtml).not.toContain('1 jobs');
   });
 
   it('spaces every section evenly including service address', () => {

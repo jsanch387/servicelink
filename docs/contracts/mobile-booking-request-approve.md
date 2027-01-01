@@ -62,12 +62,17 @@ The server’s “today” is the calendar date in `America/Chicago`, not the ph
 
 1. Auth + require `bookings.write`. Scope the write to that shop.
 2. Update `bookings.status` from `requested` to `confirmed`, only when `scheduled_date` is on or after the Chicago calendar day.
-3. **Best-effort customer notice.** A missing contact is skipped. A failed send does **not** roll back the approval.
-   - **Email** when `customer_email` is present. Subject: `Your appointment with {Business}`. Heading: `Your appointment is confirmed`.
-   - **SMS** when `customer_phone` is present and the customer has not opted out. Body: `Your appointment with {Business} was confirmed for {Mon, Jun 15} at {2:30 PM}.` Logged on `sms_messages` as `booking_request_approved`, deduped per booking.
-4. Return the updated booking display payload.
+3. If payments and deposits are on, and Pro + Stripe Connect are ready, write the shop deposit onto `booking_payments`.
+4. **Best-effort customer notice.** A missing contact is skipped. A failed send does **not** roll back the approval.
+   - No deposit: email subject `Your appointment with {Business}`; SMS `Your appointment with {Business} was confirmed for {Mon, Jun 15} at {2:30 PM}.` Logged as `booking_request_approved`.
+   - Deposit attached: email subject `A deposit is required`; SMS `Your appointment with {Business} is pending for {Mon, Jun 15} at {2:30 PM}. A $10 deposit is requested to confirm: {hubUrl}`. Logged as `booking_deposit_required`.
+5. Return the updated booking display payload, including `payment`.
 
-The owner is **not** notified again. Nothing is charged. The slot stays held because `confirmed` still blocks that time.
+The owner is **not** notified again. The slot stays held because `confirmed` still blocks that time.
+
+If the shop has payments and deposits on, and Stripe can collect, approval also writes the shop deposit onto the visit. The customer then gets the deposit-required email and SMS with the hub **Pay deposit** link. Nothing is charged at approve time. If deposits are off or Stripe is not ready, approval still confirms and sends the normal approved messages.
+
+After **200**, refetch `GET /api/availability/bookings/{bookingId}` if the screen shows payment. The visit may now be **Deposit due**.
 
 Approving a booking that is **already** `confirmed` returns **200** and does **not** send another email or text.
 
@@ -92,7 +97,7 @@ Approving a booking that is **already** `confirmed` returns **200** and does **n
 }
 ```
 
-`data` is the display shape from `mapBookingRowToDisplay`. Treat `data.status === "confirmed"` as source of truth. This response does not include a payment summary. Keep the payment already on screen, or refetch the booking if the screen needs it.
+`data` is the display shape from `mapBookingRowToDisplay`, including `payment` when a payment row exists. Treat `data.status === "confirmed"` as source of truth. If a deposit was attached, `payment.requiredOnlineAmountCents` is the deposit and details should show **Deposit due**.
 
 After **200**, show the normal confirmed appointment. Hide Approve and Deny. The home upcoming list includes it only after a refetch, because that list loads `status = confirmed`.
 

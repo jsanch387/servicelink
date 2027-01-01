@@ -10,19 +10,12 @@ export function reviewPageSubtitle(businessName: string): string {
 }
 
 export function reviewFormIntro({
-  greetingName,
   businessName,
-  serviceName,
 }: {
-  greetingName: string;
   businessName: string;
-  serviceName: string;
 }): string {
-  const hi = greetingName.trim() || 'there';
   const shop = businessName.trim() || 'us';
-  const service = serviceName.trim() || 'your appointment';
-
-  return `Hey ${hi} — thanks again for choosing ${shop}. We just finished your ${service}, and we'd honestly love to know how it turned out.`;
+  return `Thanks for choosing ${shop}. We'd love to hear how it went.`;
 }
 
 export function reviewFormVisitSectionTitle(): string {
@@ -45,9 +38,8 @@ export function reviewFormSubmitLabel(): string {
   return 'Send my feedback';
 }
 
-export function reviewSuccessHeadline(greetingName: string): string {
-  const hi = greetingName.trim();
-  return hi ? `Thanks, ${hi}` : 'Thank you';
+export function reviewSuccessHeadline(): string {
+  return 'Thank you';
 }
 
 export function reviewSuccessBody(businessName: string): string {

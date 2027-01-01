@@ -71,11 +71,42 @@ describe('buildOwnerCreateAppointmentBody', () => {
     });
 
     expect(body.ownerManualBooking).toBe(true);
+    expect(body.requireDeposit).toBeUndefined();
     expect(body.applySale).toBe(true);
     expect(body.serviceLocationType).toBe('mobile');
     expect(body.jobs).toHaveLength(1);
     expect(body.customer.notes).toBe('Gate code 4421');
     expect(body.customer.vehicleYear).toBe('');
+  });
+
+  it('sends requireDeposit only when the owner asked for one', () => {
+    const visit = {
+      ...createEmptyVisit(),
+      locationType: 'shop' as const,
+      scheduledDate: '2026-07-30',
+      startTime: '09:00',
+    };
+
+    expect(
+      buildOwnerCreateAppointmentBody({
+        businessId: 'biz-1',
+        businessSlug: 'acme',
+        visit,
+        jobs: [job],
+        requireDeposit: true,
+      }).requireDeposit
+    ).toBe(true);
+
+    expect(
+      buildOwnerCreateAppointmentBody({
+        businessId: 'biz-1',
+        businessSlug: 'acme',
+        visit,
+        jobs: [job],
+        membershipId: 'mem-1',
+        requireDeposit: true,
+      }).requireDeposit
+    ).toBeUndefined();
   });
 
   it('omits serviceId and add-ons for custom jobs', () => {

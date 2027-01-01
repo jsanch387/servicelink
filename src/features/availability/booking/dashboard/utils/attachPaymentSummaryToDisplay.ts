@@ -15,6 +15,7 @@ export interface BookingPaymentRowInput {
   total_amount_cents: number | null;
   paid_online_amount_cents: number | null;
   remaining_amount_cents: number | null;
+  required_online_amount_cents?: number | null;
   tax_cents?: number | null;
   tax_rate_bps?: number | null;
   /** Door amount, tip included. */
@@ -22,6 +23,9 @@ export interface BookingPaymentRowInput {
   tip_cents?: number | null;
   session_fees_total_cents?: number | null;
   session_discounts_total_cents?: number | null;
+  deposit_resolution?: string | null;
+  refunded_amount_cents?: number | null;
+  refund_status?: string | null;
 }
 
 function wholeCents(value: number | null | undefined): number {
@@ -91,9 +95,24 @@ export function attachPaymentSummaryToDisplay(
       totalAmountCents: amountDue.adjustedTotalCents,
       paidOnlineAmountCents: amountDue.paidOnlineCents,
       remainingAmountCents: Math.max(0, amountDue.amountDueCents),
+      requiredOnlineAmountCents: wholeCents(
+        payment.required_online_amount_cents
+      ),
       collectedAtVisitCents,
       taxCents: amountDue.taxCents,
       taxRateBps: amountDue.taxRateBps,
+      depositResolution:
+        payment.deposit_resolution === 'refunded' ||
+        payment.deposit_resolution === 'kept'
+          ? payment.deposit_resolution
+          : null,
+      refundedAmountCents: wholeCents(payment.refunded_amount_cents),
+      refundStatus:
+        payment.refund_status === 'pending' ||
+        payment.refund_status === 'succeeded' ||
+        payment.refund_status === 'failed'
+          ? payment.refund_status
+          : null,
     },
   };
 }

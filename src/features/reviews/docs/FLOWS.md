@@ -4,19 +4,22 @@ Human-readable reference for how the reviews feature works today: product rules,
 
 **Related docs**
 
-| Doc                                                  | Use when                              |
-| ---------------------------------------------------- | ------------------------------------- |
-| [DATABASE.md](./DATABASE.md)                         | Schema, RLS, tokens, SQL examples     |
-| [SERVER.md](./SERVER.md)                             | Server modules and loading strategy   |
-| [GOOGLE_REVIEWS.md](./GOOGLE_REVIEWS.md)             | Google connect, pull, import, display |
-| [REVIEW_INVITES_TABLE.md](./REVIEW_INVITES_TABLE.md) | `review_invites` columns              |
-| [REVIEWS_TABLE.md](./REVIEWS_TABLE.md)               | `reviews` columns                     |
+| Doc                                                    | Use when                                  |
+| ------------------------------------------------------ | ----------------------------------------- |
+| [DATABASE.md](./DATABASE.md)                           | Schema, RLS, tokens, SQL examples         |
+| [SERVER.md](./SERVER.md)                               | Server modules and loading strategy       |
+| [GOOGLE_REVIEWS.md](./GOOGLE_REVIEWS.md)               | Google connect, pull, import, display     |
+| [REVIEW_INVITES_TABLE.md](./REVIEW_INVITES_TABLE.md)   | `review_invites` columns                  |
+| [REVIEWS_TABLE.md](./REVIEWS_TABLE.md)                 | `reviews` columns                         |
+| [Appointment hub](../../appointment-hub/docs/FLOWS.md) | Hub review card and submit on `/a/{code}` |
 
 ---
 
 ## Overview
 
-Reviews are **invite-only**. There is no owner-shareable review URL. After a **completed** V2 availability booking, the system may email the customer a **one-time magic link**. They submit stars + optional comment on `/review/[token]`. The owner sees reviews in the dashboard inbox and can reply. Visible reviews appear on the public business profile.
+Reviews are **invite-only**. There is no owner-shareable review URL. After a **completed** V2 availability booking, persist mints a review invite when eligible. Completion email and SMS send the **appointment hub** `/a/{code}`, where the customer can leave a ServiceLink review. The standalone page `/review/[token]` still works. The owner sees reviews in the dashboard inbox and can reply. Visible reviews appear on the public business profile.
+
+Hub review submit: `POST /api/public/appointment-hub/review`. Docs: [`src/features/appointment-hub/docs/FLOWS.md`](../../appointment-hub/docs/FLOWS.md).
 
 ```mermaid
 sequenceDiagram
@@ -65,7 +68,7 @@ sequenceDiagram
 4. No existing `pending` invite for `(business_id, customer_id)`
 5. No existing invite row for this `booking_id`
 
-Invite creation is **best-effort** on complete — failure does not roll back booking completion. Delivery is **SMS-first** (review link texted) with an **email fallback** when there's no phone or the SMS fails — never both.
+Invite creation is **best-effort** on complete — failure does not roll back booking completion. On the `job_completed` path, persist mints the invite record and completion messages send the appointment hub. The standalone `/review/{token}` page still accepts that invite. The legacy PATCH `status: completed` path still delivers the review invite SMS-first with an email fallback.
 
 ---
 
@@ -378,13 +381,13 @@ src/app/api/availability/bookings/[id]/  complete → invite hook
 
 ## Not built / deferred
 
-| Item                                                    | Notes                                            |
-| ------------------------------------------------------- | ------------------------------------------------ |
-| Owner resend invite                                     | Manual workaround: contact customer with support |
-| Receipt + review combined message                       | Complete sends the review request only           |
-| `is_hidden` toggle in dashboard UI                      | API may support; UI TBD                          |
-| Background job to set `review_invites.status = expired` | Expiry enforced at read time via `expires_at`    |
-| OTP / code before review                                | Magic link only; likely unnecessary friction     |
+| Item                                                    | Notes                                                 |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| Owner resend invite                                     | Manual workaround: contact customer with support      |
+| Receipt + review combined message                       | Complete sends the hub link. Review lives on the hub. |
+| `is_hidden` toggle in dashboard UI                      | API may support; UI TBD                               |
+| Background job to set `review_invites.status = expired` | Expiry enforced at read time via `expires_at`         |
+| OTP / code before review                                | Magic link only; likely unnecessary friction          |
 
 ---
 

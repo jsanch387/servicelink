@@ -28,6 +28,7 @@ Migration SQL is referenced in DATABASE.md; run migrations in Supabase in order 
 | `../dashboard/`                   | Owner inbox (`/dashboard/reviews`)       |
 | `../google-connect/`              | Google OAuth, listing sync, review pull  |
 | `../public/`                      | Customer review page (`/review/[token]`) |
+| `../../appointment-hub/`          | Hub review card on `/a/{code}`           |
 | `../../business-profile/reviews/` | Public profile Reviews tab               |
 | `../../email/review-invite/`      | Transactional invite email               |
 | `../README.md`                    | Feature README + status                  |

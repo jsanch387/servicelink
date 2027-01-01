@@ -1,4 +1,5 @@
 import {
+  serviceLinkEmailCta,
   serviceLinkEmailDetailRow,
   serviceLinkEmailSection,
   wrapServiceLinkEmail,
@@ -52,6 +53,7 @@ export function buildAvailabilityBookingRequestReceivedPlainText(
   const service = payload.serviceName.trim() || 'Appointment';
   const when = `${formatDateLong(payload.scheduledDate)} at ${formatTimeHHmm(payload.startTime)}`;
 
+  const hubUrl = payload.hubUrl?.trim() || '';
   return [
     'Request received',
     '',
@@ -59,6 +61,7 @@ export function buildAvailabilityBookingRequestReceivedPlainText(
     '',
     `Service: ${service}`,
     `When: ${when}`,
+    ...(hubUrl ? ['', `View your appointment: ${hubUrl}`] : []),
     '',
     `Sent for ${business} via ServiceLink`,
   ].join('\n');
@@ -76,13 +79,20 @@ export function buildAvailabilityBookingRequestReceivedHtml(
     title: 'Request received',
     heading: 'Request received',
     subtitle: bodyCopy(payload),
-    bodyHtml: serviceLinkEmailSection(
-      'Details',
-      [
-        serviceLinkEmailDetailRow('Service', service),
-        serviceLinkEmailDetailRow('When', when, { isLast: true }),
-      ].join('')
-    ),
+    bodyHtml: [
+      serviceLinkEmailSection(
+        'Details',
+        [
+          serviceLinkEmailDetailRow('Service', service),
+          serviceLinkEmailDetailRow('When', when, { isLast: true }),
+        ].join('')
+      ),
+      payload.hubUrl?.trim()
+        ? serviceLinkEmailCta(payload.hubUrl.trim(), 'View appointment')
+        : '',
+    ]
+      .filter(Boolean)
+      .join(''),
     footerHtml: `Sent for ${business} via ServiceLink.<br>&copy; ${year} ServiceLink.`,
   });
 }

@@ -3,6 +3,7 @@
  * Verifies manage/visit token, creates a $0 covered booking, links period_visit_*.
  */
 
+import { resolveAppointmentHubUrl } from '@/features/appointment-hub/server/resolveAppointmentHubUrl';
 import { createBooking } from '@/features/availability/services/bookingService';
 import { buildPublicBookingServiceLocation } from '@/features/business-profile/utils/publicServiceLocation';
 import { enforceFreeTierBookingCapBeforeCreate } from '@/features/availability/services/enforceFreeTierBookingCapBeforeCreate';
@@ -465,6 +466,11 @@ export async function createPublicMembershipPeriodVisit(
     }),
     customerNotes: membershipVisitNotesForEmail(customer.notes),
   };
+  const hubUrl = await resolveAppointmentHubUrl(supabase, {
+    visitId: bookingId,
+    businessId: biz.id,
+  });
+  if (hubUrl) emailPayload.hubUrl = hubUrl;
 
   try {
     await notifyOwnerForAvailabilityBookingCreated(supabase, {
@@ -509,6 +515,7 @@ export async function createPublicMembershipPeriodVisit(
             businessName: businessDisplayName,
             scheduledDate,
             startTime,
+            hubUrl,
           }),
           dedupeKey: `${bookingId}:booking_confirmation`,
           correlationId: requestId,

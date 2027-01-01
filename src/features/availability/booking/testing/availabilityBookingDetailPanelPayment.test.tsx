@@ -5,6 +5,7 @@ import type {
 } from '@/features/availability/booking/dashboard/types';
 import { DEFAULT_SCHEDULE } from '@/features/availability/types/availability';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -57,7 +58,7 @@ function renderPanel(booking: AvailabilityBookingDisplay) {
 
 function getPaymentCard() {
   const heading = screen.getByRole('heading', { name: /^payment$/i });
-  const region = heading.parentElement;
+  const region = heading.closest('section');
   expect(region).toBeTruthy();
   return region as HTMLElement;
 }
@@ -115,6 +116,30 @@ describe('AvailabilityBookingDetailPanel payment section', () => {
     expect(within(card).queryByText('Collect in person')).toBeNull();
   });
 
+  it('keeps deposit amounts and tags a refunded deposit', () => {
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'deposit_paid',
+      paymentMethodSelected: 'pay_now',
+      currency: 'usd',
+      totalAmountCents: 8755,
+      paidOnlineAmountCents: 1000,
+      remainingAmountCents: 7755,
+      depositResolution: 'refunded',
+      refundedAmountCents: 1000,
+      refundStatus: 'succeeded',
+    };
+    const booking = baseBooking(payment);
+    booking.status = 'cancelled';
+    renderPanel(booking);
+
+    const card = getPaymentCard();
+    expect(within(card).getByText('Deposit paid')).toBeTruthy();
+    expect(within(card).getByText('Amount paid')).toBeTruthy();
+    expect(within(card).getByText('Amount due')).toBeTruthy();
+    expect(within(card).getByText('$10.00')).toBeTruthy();
+    expect(within(card).getByText('Refunded')).toBeTruthy();
+  });
+
   it('shows Deposit paid heading plus Amount paid and Amount due rows', () => {
     const payment: BookingPaymentSummaryDisplay = {
       paymentStatus: 'deposit_paid',
@@ -149,6 +174,132 @@ describe('AvailabilityBookingDetailPanel payment section', () => {
     expect(within(card).getByText('Paid')).toBeTruthy();
     expect(within(card).getByText('$150.00')).toBeTruthy();
     expect(card.querySelectorAll('svg').length).toBeGreaterThan(0);
+  });
+
+  it('shows Deposit due and the deposit amount for an unpaid owner deposit', () => {
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'awaiting_payment',
+      paymentMethodSelected: 'none',
+      currency: 'usd',
+      totalAmountCents: 779_00,
+      paidOnlineAmountCents: 0,
+      remainingAmountCents: 779_00,
+      requiredOnlineAmountCents: 50_00,
+    };
+    renderPanel(baseBooking(payment));
+
+    const card = getPaymentCard();
+    expect(within(card).getByText('Deposit due')).toBeTruthy();
+    expect(within(card).getByText('Deposit')).toBeTruthy();
+    expect(within(card).getByText('$50.00')).toBeTruthy();
+    expect(within(card).getByText('$779.00')).toBeTruthy();
+    expect(within(card).queryByText('Collect in person')).toBeNull();
+  });
+
+  it('uses the simple cancel confirm when the deposit is still unpaid', async () => {
+    const user = userEvent.setup();
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'awaiting_payment',
+      paymentMethodSelected: 'none',
+      currency: 'usd',
+      totalAmountCents: 779_00,
+      paidOnlineAmountCents: 0,
+      remainingAmountCents: 779_00,
+      requiredOnlineAmountCents: 50_00,
+    };
+    renderPanel(baseBooking(payment));
+
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    expect(
+      screen.getByRole('alertdialog', { name: 'Cancel booking?' })
+    ).toBeTruthy();
+    expect(
+      screen.getByText('This will mark the booking as cancelled.')
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refund $50.00' })).toBeNull();
+  });
+
+  it('opens refund or keep when a deposit was already paid', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'deposit_paid',
+      paymentMethodSelected: 'pay_now',
+      currency: 'usd',
+      totalAmountCents: 779_00,
+      paidOnlineAmountCents: 50_00,
+      remainingAmountCents: 729_00,
+      requiredOnlineAmountCents: 50_00,
+    };
+    render(
+      <AvailabilityBookingDetailPanel
+        booking={baseBooking(payment)}
+        onClose={vi.fn()}
+        onMarkCompleted={vi.fn()}
+        onCancel={onCancel}
+        onDelete={vi.fn()}
+        weeklySchedule={DEFAULT_SCHEDULE}
+        timeOffBlocks={[]}
+        existingBookingsForSlotGrid={[]}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    expect(screen.getByRole('button', { name: 'Refund $50.00' })).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: 'Keep deposit and cancel' })
+    );
+    expect(onCancel).toHaveBeenCalledWith('booking-1', 'keep');
+
+    await user.click(screen.getByRole('button', { name: 'Refund $50.00' }));
+    await user.click(screen.getByRole('button', { name: 'Refund and cancel' }));
+    expect(onCancel).toHaveBeenCalledWith('booking-1', 'refund');
+  });
+
+  it('shows Refunding with a spinner while the deposit refund runs', async () => {
+    const user = userEvent.setup();
+    const payment: BookingPaymentSummaryDisplay = {
+      paymentStatus: 'deposit_paid',
+      paymentMethodSelected: 'pay_now',
+      currency: 'usd',
+      totalAmountCents: 779_00,
+      paidOnlineAmountCents: 50_00,
+      remainingAmountCents: 729_00,
+      requiredOnlineAmountCents: 50_00,
+    };
+    const { rerender } = render(
+      <AvailabilityBookingDetailPanel
+        booking={baseBooking(payment)}
+        onClose={vi.fn()}
+        onMarkCompleted={vi.fn()}
+        onCancel={vi.fn()}
+        onDelete={vi.fn()}
+        weeklySchedule={DEFAULT_SCHEDULE}
+        timeOffBlocks={[]}
+        existingBookingsForSlotGrid={[]}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    await user.click(screen.getByRole('button', { name: 'Refund $50.00' }));
+
+    rerender(
+      <AvailabilityBookingDetailPanel
+        booking={baseBooking(payment)}
+        onClose={vi.fn()}
+        onMarkCompleted={vi.fn()}
+        onCancel={vi.fn()}
+        onDelete={vi.fn()}
+        weeklySchedule={DEFAULT_SCHEDULE}
+        timeOffBlocks={[]}
+        existingBookingsForSlotGrid={[]}
+        isUpdating
+      />
+    );
+
+    const refunding = screen.getByRole('button', { name: 'Refunding' });
+    expect(refunding).toBeTruthy();
+    expect(refunding.querySelector('.animate-spin')).toBeTruthy();
   });
 
   it('shows Collect in person with amount due for owner-created (none) bookings', () => {

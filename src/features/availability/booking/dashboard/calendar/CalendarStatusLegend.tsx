@@ -5,6 +5,7 @@ const ITEMS = [
   { label: 'Confirmed', dot: 'bg-sky-400' },
   { label: 'Completed', dot: 'bg-emerald-400' },
   { label: 'Requested', dot: 'bg-amber-400' },
+  { label: 'Deposit due', dot: 'bg-amber-400' },
 ] as const;
 
 export function CalendarStatusLegend() {

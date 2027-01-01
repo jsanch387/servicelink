@@ -39,6 +39,8 @@ describe('buildReviewInviteEmailHtml', () => {
     expect(html).toContain('#0f0f0f');
     expect(html).toContain('background-color:#ffffff');
     expect(html).toContain('How did we do?');
+    expect(html).toContain('Thanks for choosing Black Label Auto.');
+    expect(html).not.toContain('Hey Alex');
     expect(html).not.toContain('#2563eb');
   });
 });
@@ -48,6 +50,10 @@ describe('buildReviewInviteEmailPlainText', () => {
     const text = buildReviewInviteEmailPlainText(basePayload);
     expect(text).toContain('https://example.com/review/tok');
     expect(text).toContain('Full detail');
-    expect(text).toContain('Hey Alex');
+    expect(text).toContain(
+      "Thanks for choosing Black Label Auto. We'd love to hear how it went."
+    );
+    expect(text).not.toContain('Hey Alex');
+    expect(text).not.toContain('We just finished');
   });
 });

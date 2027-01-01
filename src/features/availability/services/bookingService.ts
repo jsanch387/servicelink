@@ -22,6 +22,7 @@ import { wallClockHHmm } from '@/features/availability/booking/utils/wallClockHH
 import type { BookingDiscountSnapshot } from '@/features/marketing/server/resolveBookingSaleDiscountSnapshot';
 import { bookingDiscountColumnsFromSnapshot } from '@/features/marketing/server/resolveBookingSaleDiscountSnapshot';
 import { resolveDiscountColumnsForReschedule } from '@/features/marketing/server/resolveDiscountColumnsForReschedule';
+import { ensureAppointmentHubLink } from '@/features/appointment-hub/server/ensureAppointmentHubLink';
 import { ownerHasProAccessForBusiness } from '@/features/pricing/server/ownerHasProAccessForBusiness';
 import type { Database } from '@/libs/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -297,6 +298,11 @@ export async function createBooking(
     throw visitErr;
   }
 
+  await ensureAppointmentHubLink(supabase, {
+    visitId: bookingId,
+    businessId: payload.businessId,
+  });
+
   // Persist reusable customer assets (vehicles now; pets/boats later).
   // Failures here must not roll back the booking — CRM enrichment only.
   try {
@@ -522,6 +528,10 @@ export async function createBookingForExistingCustomer(
 
   const bookingId = data.id as string;
   await db.from(TABLE).update({ visit_id: bookingId }).eq('id', bookingId);
+  await ensureAppointmentHubLink(supabase, {
+    visitId: bookingId,
+    businessId: payload.businessId,
+  });
 
   return { id: bookingId };
 }
@@ -544,16 +554,28 @@ export async function insertBookingPaymentsRowForNoCheckoutPublicBooking(
     clientPaymentMethod?: PublicBookingNoCheckoutPaymentMethod | null;
     taxRateBps?: number;
     taxCents?: number;
+    /** Owner create: hold the visit until this deposit is paid on the hub. */
+    ownerDeposit?: {
+      depositType: 'fixed' | 'percent';
+      depositValue: number;
+      requiredOnlineAmountCents: number;
+    } | null;
   }
 ): Promise<void> {
   const total = Math.max(0, Math.round(args.totalAmountCents));
   const cur = /^[a-z]{3}$/.test(args.currency.trim().toLowerCase())
     ? args.currency.trim().toLowerCase()
     : 'usd';
+  const ownerDeposit = args.ownerDeposit ?? null;
+  const ownerDepositCents = ownerDeposit
+    ? Math.max(0, Math.round(ownerDeposit.requiredOnlineAmountCents))
+    : 0;
 
   let paymentMethodSelected: PublicBookingNoCheckoutPaymentMethod = 'none';
   if (args.clientPaymentMethod === 'membership') {
     paymentMethodSelected = 'membership';
+  } else if (ownerDepositCents > 0) {
+    paymentMethodSelected = 'none';
   } else {
     const mode = String(args.checkoutMode ?? '').trim();
     if (!args.paymentsEnabled || !mode) {
@@ -569,9 +591,11 @@ export async function insertBookingPaymentsRowForNoCheckoutPublicBooking(
   }
 
   const paymentStatus =
-    paymentMethodSelected === 'pay_in_person' && total > 0
+    ownerDepositCents > 0
       ? 'awaiting_payment'
-      : 'not_required';
+      : paymentMethodSelected === 'pay_in_person' && total > 0
+        ? 'awaiting_payment'
+        : 'not_required';
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from('booking_payments').insert({
@@ -582,11 +606,13 @@ export async function insertBookingPaymentsRowForNoCheckoutPublicBooking(
     payment_method_selected: paymentMethodSelected,
     currency: cur,
     total_amount_cents: total,
-    required_online_amount_cents: 0,
+    required_online_amount_cents: ownerDepositCents,
     paid_online_amount_cents: 0,
     remaining_amount_cents: total,
-    deposit_type: null,
-    deposit_value: null,
+    deposit_type:
+      ownerDepositCents > 0 ? (ownerDeposit?.depositType ?? null) : null,
+    deposit_value:
+      ownerDepositCents > 0 ? (ownerDeposit?.depositValue ?? null) : null,
     last_checkout_session_id: null,
     paid_at: null,
     tax_rate_bps: Math.max(0, Math.round(args.taxRateBps ?? 0)),
@@ -672,7 +698,7 @@ export async function updateBookingStatus(
       );
       await notifyCustomerAvailabilityBookingCanceled(supabase, row);
     } catch {
-      // Customer email is best-effort; cancel already succeeded.
+      // Customer email and SMS are best-effort; cancel already succeeded.
     }
   }
 

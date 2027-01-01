@@ -9,6 +9,7 @@ export type PublicReviewStarInputProps = {
   hoverRating: number | null;
   onSelect: (value: number) => void;
   onHover: (value: number | null) => void;
+  tone?: 'dark' | 'light';
 };
 
 export function PublicReviewStarInput({
@@ -16,8 +17,11 @@ export function PublicReviewStarInput({
   hoverRating,
   onSelect,
   onHover,
+  tone = 'dark',
 }: PublicReviewStarInputProps) {
   const displayRating = hoverRating ?? rating;
+  const light = tone === 'light';
+  const starSize = light ? 'h-9 w-9' : STAR_SIZE;
 
   return (
     <div
@@ -31,7 +35,11 @@ export function PublicReviewStarInput({
           <button
             key={value}
             type="button"
-            className="rounded-lg p-1 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dashboard-bg)]"
+            className={`cursor-pointer rounded-lg p-1 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+              light
+                ? 'focus-visible:ring-[#141210]/30 focus-visible:ring-offset-white'
+                : 'focus-visible:ring-white/30 focus-visible:ring-offset-[var(--dashboard-bg)]'
+            }`}
             onClick={() => onSelect(value)}
             onMouseEnter={() => onHover(value)}
             onMouseLeave={() => onHover(null)}
@@ -41,12 +49,14 @@ export function PublicReviewStarInput({
           >
             {filled ? (
               <StarIcon
-                className={`${STAR_SIZE} shrink-0 ${reviewStarFilledClass}`}
+                className={`${starSize} shrink-0 ${reviewStarFilledClass}`}
                 aria-hidden
               />
             ) : (
               <StarOutlineIcon
-                className={`${STAR_SIZE} shrink-0 text-zinc-600`}
+                className={`${starSize} shrink-0 ${
+                  light ? 'text-[#c8c4bc]' : 'text-zinc-600'
+                }`}
                 aria-hidden
               />
             )}

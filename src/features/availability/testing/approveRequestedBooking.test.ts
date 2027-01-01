@@ -4,11 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const notify = vi.hoisted(() =>
   vi.fn(async () => ({ email: 'sent', sms: 'sent' }))
 );
+const attachDeposit = vi.hoisted(() => vi.fn(async () => null));
 
 vi.mock(
   '@/features/availability/services/notifyCustomerAppointmentRequestApproved',
   () => ({
     notifyCustomerAppointmentRequestApproved: notify,
+  })
+);
+
+vi.mock(
+  '@/features/availability/booking/server/attachApprovedRequestDeposit',
+  () => ({
+    attachApprovedRequestDeposit: attachDeposit,
   })
 );
 
@@ -53,6 +61,8 @@ function client(options: {
 describe('approveRequestedBooking', () => {
   beforeEach(() => {
     notify.mockClear();
+    attachDeposit.mockReset();
+    attachDeposit.mockResolvedValue(null);
   });
 
   it('confirms a request and notifies the customer once', async () => {
@@ -64,7 +74,32 @@ describe('approveRequestedBooking', () => {
     });
 
     expect(result.ok).toBe(true);
+    expect(attachDeposit).toHaveBeenCalledWith(supabase, {
+      businessId: 'biz-1',
+      bookingId: 'booking-1',
+    });
     expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(supabase, requestedRow, null);
+  });
+
+  it('asks for the shop deposit when approval attaches one', async () => {
+    const deposit = {
+      depositType: 'fixed' as const,
+      depositValue: 1000,
+      depositCents: 1000,
+      totalCents: 8755,
+      currency: 'usd',
+    };
+    attachDeposit.mockResolvedValue(deposit);
+    const supabase = client({ updated: requestedRow });
+
+    const result = await approveRequestedBooking(supabase as never, {
+      businessId: 'biz-1',
+      bookingId: 'booking-1',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(notify).toHaveBeenCalledWith(supabase, requestedRow, deposit);
   });
 
   it('does not notify again when the appointment is already confirmed', async () => {

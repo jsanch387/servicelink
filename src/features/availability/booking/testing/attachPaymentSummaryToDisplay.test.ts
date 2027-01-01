@@ -26,6 +26,20 @@ describe('attachPaymentSummaryToDisplay', () => {
     expect(result.payment?.collectedAtVisitCents).toBe(0);
   });
 
+  it('keeps the requested online deposit on the payment summary', () => {
+    const result = attachPaymentSummaryToDisplay(display, row, {
+      payment_status: 'awaiting_payment',
+      payment_method_selected: 'none',
+      currency: 'usd',
+      total_amount_cents: 15000,
+      paid_online_amount_cents: 0,
+      remaining_amount_cents: 15000,
+      required_online_amount_cents: 5000,
+    });
+
+    expect(result.payment?.requiredOnlineAmountCents).toBe(5000);
+  });
+
   it('clears the balance after a door payment, discount, and tip', () => {
     const result = attachPaymentSummaryToDisplay(display, row, {
       payment_status: 'paid_full',

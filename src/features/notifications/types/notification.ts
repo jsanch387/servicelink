@@ -18,7 +18,8 @@ export type NotificationType =
   | 'review_submitted'
   | 'membership_subscriber'
   | 'membership_visit_needed'
-  | 'customer_invoice_paid';
+  | 'customer_invoice_paid'
+  | 'appointment_deposit_paid';
 
 /** Row from notifications table (API/DB) */
 export interface Notification {

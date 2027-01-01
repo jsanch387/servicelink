@@ -125,6 +125,20 @@ const invoiceCheckoutIpRl: { current: Ratelimit | null | undefined } = {
 const invoiceCheckoutIpCodeRl: { current: Ratelimit | null | undefined } = {
   current: undefined,
 };
+const appointmentHubIpRl: { current: Ratelimit | null | undefined } = {
+  current: undefined,
+};
+const appointmentHubIpCodeRl: { current: Ratelimit | null | undefined } = {
+  current: undefined,
+};
+const appointmentHubCheckoutIpRl: { current: Ratelimit | null | undefined } = {
+  current: undefined,
+};
+const appointmentHubCheckoutIpCodeRl: {
+  current: Ratelimit | null | undefined;
+} = {
+  current: undefined,
+};
 const publicBookingsIpSlugRl: { current: Ratelimit | null | undefined } = {
   current: undefined,
 };
@@ -662,6 +676,74 @@ export async function assertPublicInvoiceCheckoutRateLimits(
   if (!r2.ok) return tooManyRequests(r2.reset);
 
   return null;
+}
+
+/**
+ * POST /api/public/appointment-hub/checkout — creates a Connect Checkout session.
+ */
+export async function assertPublicAppointmentHubCheckoutRateLimits(
+  ip: string,
+  code: string
+): Promise<boolean> {
+  const safeIp = ip.trim() || 'unknown';
+  const safeCode = safeSlugSegment(code);
+
+  const ipLimiter = createLimiter(
+    appointmentHubCheckoutIpRl,
+    'public_api:appointment_hub_checkout:ip',
+    30,
+    '1 h'
+  );
+  const r1 = await consume(ipLimiter, `ip:${safeIp}`, 30, MS_HOUR);
+  if (!r1.ok) return true;
+
+  const codeLimiter = createLimiter(
+    appointmentHubCheckoutIpCodeRl,
+    'public_api:appointment_hub_checkout:ipcode',
+    8,
+    '1 h'
+  );
+  const r2 = await consume(
+    codeLimiter,
+    `ip:${safeIp}:code:${safeCode}`,
+    8,
+    MS_HOUR
+  );
+  if (!r2.ok) return true;
+
+  return false;
+}
+
+/** Public appointment hub page and review submit — throttle code probing. */
+export async function assertPublicAppointmentHubRateLimits(
+  ip: string,
+  code: string
+): Promise<boolean> {
+  const safeIp = ip.trim() || 'unknown';
+  const safeCode = safeSlugSegment(code);
+
+  const ipLimiter = createLimiter(
+    appointmentHubIpRl,
+    'public_api:appointment_hub:ip',
+    120,
+    '15 m'
+  );
+  const r1 = await consume(ipLimiter, `ip:${safeIp}`, 120, MS_15M);
+  if (!r1.ok) return true;
+
+  const codeLimiter = createLimiter(
+    appointmentHubIpCodeRl,
+    'public_api:appointment_hub:ipcode',
+    40,
+    '15 m'
+  );
+  const r2 = await consume(
+    codeLimiter,
+    `ip:${safeIp}:code:${safeCode}`,
+    40,
+    MS_15M
+  );
+  return !r2.ok;
 }
 
 /** Reject oversized JSON bodies before parsing (quote request payloads). */

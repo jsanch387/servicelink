@@ -85,9 +85,10 @@ function createInviteToken(): { rawToken: string; linkTokenHash: string } {
  * Creates or reuses the customer's single open review invite — no SMS/email.
  * Used by job_completed so the invoice can surface a review CTA.
  *
- * One pending invite per customer (DB unique). Later completes reuse that row
- * and rotate the hashed token so we can attach a working link without creating
- * a second invite (and therefore a second review).
+ * One pending invite per customer (DB unique). Later completes reuse that row,
+ * point it at the newly completed visit, and rotate the hashed token so we can
+ * attach a working link without creating a second invite (and therefore a
+ * second review).
  */
 export async function ensureReviewInviteRecordIfEligible(
   supabase: SupabaseClient,
@@ -126,6 +127,7 @@ export async function ensureReviewInviteRecordIfEligible(
     const { data: refreshed, error: refreshError } = await (supabase as any)
       .from('review_invites')
       .update({
+        booking_id: bookingId,
         link_token_hash: linkTokenHash,
         expires_at: expiresAtFromNow(),
         last_notification_error: null,
